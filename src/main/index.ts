@@ -414,6 +414,8 @@ if (!gotLock) {
 
       createWindow(await getWindowState())
       buildMenu(() => mainWindow, manager)
+      // Signed supported installations check in the background; applying an update remains explicit.
+      void manager.checkForUpdates()
     })
     .catch((error: unknown) => {
       reportAsyncFailure('앱 초기화 실패', error)
