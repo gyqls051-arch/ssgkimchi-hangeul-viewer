@@ -16,8 +16,6 @@ updates:
           - pdfjs-dist
           - dompurify
           - "@rhwp/*"
-          - pptx-preview
-          - echarts
     labels:
       - dependencies
       - security

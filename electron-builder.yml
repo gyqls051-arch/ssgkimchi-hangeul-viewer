@@ -3,6 +3,8 @@ productName: 싹싹김치 한글뷰어
 copyright: Copyright © 2026 싹싹김치
 
 # build/sign과 publish를 분리한다. release workflow가 검증된 자산만 draft→publish한다.
+# 아래 publish 는 app-update.yml·latest.yml 을 만드는 데만 쓴다. 직접 게시하려 하면 이 파일이 실행을 멈춘다.
+extends: file:scripts/block-direct-publish.cjs
 publish:
   provider: github
   owner: gyqls051-arch
@@ -14,7 +16,8 @@ directories:
   buildResources: resources
 
 # 코드서명 인증서 확보 전까지 미서명 빌드. 인증서 확보 시 release-policy.json의
-# windows.signing을 true로 올리고 아래 서명 옵션을 되살린다.
+# windows.signing을 true로 올리고 forceCodeSigning과 아래 win 서명 옵션을 되살린다.
+# 서명이 없는 동안 앱은 자동 설치 대신 공식 배포 페이지를 안내한다(src/main/updateManager.ts).
 forceCodeSigning: false
 
 # 설치파일 최대 압축
@@ -38,6 +41,10 @@ extraResources:
     to: LICENSE
   - from: THIRD_PARTY_NOTICES.txt
     to: THIRD_PARTY_NOTICES.txt
+  - from: LIBERATION_FONTS_LICENSE.txt
+    to: LIBERATION_FONTS_LICENSE.txt
+  - from: PRETENDARD_FONT_LICENSE.txt
+    to: PRETENDARD_FONT_LICENSE.txt
   - from: PRIVACY.md
     to: PRIVACY.md
   - from: SUPPORT.md
@@ -56,32 +63,8 @@ win:
   icon: resources/icon.ico
   signExecutable: false
   verifyUpdateCodeSignature: false
-  # 더블클릭 파일 연결
-  fileAssociations:
-    - ext: hwp
-      name: 한글 문서
-      description: 한글 문서
-      role: Viewer
-    - ext: hwpx
-      name: 한글 문서(HWPX)
-      description: 한글 문서(HWPX)
-      role: Viewer
-    - ext: pdf
-      name: PDF 문서
-      description: PDF 문서
-      role: Viewer
-    - ext: docx
-      name: Word 문서
-      description: Word 문서
-      role: Viewer
-    - ext: xlsx
-      name: Excel 문서
-      description: Excel 문서
-      role: Viewer
-    - ext: pptx
-      name: PowerPoint 문서
-      description: PowerPoint 문서
-      role: Viewer
+  # 파일 연결은 resources/installer.nsh 가 앱 전용 ProgID와 OpenWithProgids로만 등록한다.
+  # electron-builder fileAssociations는 확장자 기본값을 덮어쓰므로 쓰지 않는다.
 
 nsis:
   oneClick: false
@@ -91,6 +74,14 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: 싹싹김치 한글뷰어
+  # 설치·제거 화면. 설치 프로그램은 화면 배율을 Windows 에 맡기므로 기본 크기(164x314, 150x57)를 쓴다.
+  installerIcon: resources/icon.ico
+  uninstallerIcon: resources/icon.ico
+  installerHeader: resources/installerHeader.bmp
+  installerSidebar: resources/installerSidebar.bmp
+  uninstallerSidebar: resources/installerSidebar.bmp
+  installerLanguages:
+    - ko_KR
   # 파일 연결은 사용자가 직접 선택할 수 있게(기본 강제 연결 안 함)
   # GitHub Releases가 비ASCII 자산명을 치환할 수 있으므로 파일명만 ASCII (표시명은 한글 유지)
   artifactName: ssgkimchi-hangeul-viewer-${version}-setup.exe

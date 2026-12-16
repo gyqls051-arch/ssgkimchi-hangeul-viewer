@@ -1,34 +1,35 @@
 #!/usr/bin/env node
 /**
  * 패키징된(win-unpacked) 실제 앱을 띄워 asar→app:// 자산, updater 번들 및 고지 파일을 검증한다.
+ * 실행: node scripts/verify-packaged.mjs [win-unpacked 폴더]  (기본 release/win-unpacked)
  * 파일은 argv(파일연결 경로)로 전달한다(패키지 모드는 SSGKIMCHI_OPEN_ON_START 미사용).
  */
 import { _electron as electron } from 'playwright-core'
-import { lstatSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { verifyPackagedResources } from './packaged-resources.mjs'
 
 const root = process.cwd()
-const unpacked = join(root, 'release', 'win-unpacked')
+const unpacked = resolve(process.argv[2] ?? join(root, 'release', 'win-unpacked'))
 const resources = join(unpacked, 'resources')
 const exe = join(unpacked, '싹싹김치 한글뷰어.exe')
 
-const requiredResources = [
-  'LICENSE',
-  'THIRD_PARTY_NOTICES.txt',
-  'PRIVACY.md',
-  'SUPPORT.md',
-  'sbom.cdx.json',
-  'release-policy.json',
-  'app-update.yml',
-  'app.asar'
-]
-for (const name of requiredResources) {
-  const path = join(resources, name)
-  const stat = lstatSync(path)
-  if (!stat.isFile() || stat.isSymbolicLink() || stat.size === 0) {
-    throw new Error(`Packaged resource must be a non-empty regular file: ${name}`)
+// 배포 고지·정책은 저장소 원본과, Electron·Chromium 고지는 이번에 포장한 런타임의 원문과 바이트까지 대조한다.
+const electronPackage = join(root, 'node_modules', 'electron')
+verifyPackagedResources({ unpacked, root, runtime: join(electronPackage, 'dist') })
+const electronVersion = JSON.parse(readFileSync(join(electronPackage, 'package.json'), 'utf8')).version
+
+// 뺀 라이브러리의 이름이나 고유 문자열이 앱 묶음에 남아 있으면 실패한다.
+const removedMarkers = ['pptx-preview', 'echarts', 'zrender']
+for (const name of readdirSync(resources, { recursive: true, withFileTypes: true })) {
+  if (!name.isFile()) continue
+  const bytes = readFileSync(join(name.parentPath, name.name))
+  for (const marker of removedMarkers) {
+    if (bytes.includes(marker)) throw new Error(`Packaged ${name.name} still contains ${marker}`)
   }
 }
+console.log(`OK   resources 에 ${removedMarkers.join(', ')} 없음`)
 
 const signingRequired = JSON.parse(
   readFileSync(join(root, 'release-policy.json'), 'utf8'),
@@ -46,7 +47,8 @@ const cases = [
   ['sample.pdf', '.pdf-page__canvas'],
   ['biz_plan.hwp', '.hwp-page svg'],
   ['sample.xlsx', '.xlsx-host table'],
-  ['sample.pptx', '.pptx-host > *']
+  ['sample.docx', '.docx-host .docx-wrapper > *'],
+  ['sample.pptx', 'text=PPTX 미리보기는 지금 지원하지 않습니다']
 ]
 
 let failed = 0
@@ -56,10 +58,15 @@ for (const [file, selector] of cases) {
   env.SSGKIMCHI_SKIP_EXIT_CONFIRM = '1' // 종료 확인 팝업 끔 (app.close 가 즉시 닫히도록)
   const app = await electron.launch({
     executablePath: exe,
-    args: [join(root, 'tests', 'fixtures', file)],
+    // 쓰던 설치본의 설정·최근 목록을 건드리지 않게 빈 프로필로 띄운다.
+    args: [`--user-data-dir=${mkdtempSync(join(tmpdir(), 'ssgkimchi-packaged-'))}`, join(root, 'tests', 'fixtures', file)],
     env
   })
   try {
+    const runtime = await app.evaluate(() => process.versions.electron)
+    if (runtime !== electronVersion) {
+      throw new Error(`Packaged Electron ${runtime} differs from installed ${electronVersion}`)
+    }
     const win = await app.firstWindow()
     await win.waitForSelector(selector, { timeout: 45000 })
     console.log(`OK   ${file} → ${selector}`)

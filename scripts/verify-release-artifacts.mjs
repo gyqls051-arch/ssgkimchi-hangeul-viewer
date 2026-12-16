@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import {
+  appendFileSync,
   copyFileSync,
   lstatSync,
   mkdirSync,
@@ -16,6 +17,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { parseArgs } from 'node:util'
+import { LIBERATION } from './compliance-lib.mjs'
 
 const STABLE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u
 const FULL_SHA = /^[0-9a-f]{40}$/iu
@@ -290,11 +292,27 @@ function artifactNames(policyState, version) {
     latest: policyState.artifacts.updateMetadata,
     checksums: policyState.artifacts.checksums,
     manifest: policyState.artifacts.manifest,
+    fontSource: LIBERATION.sourceFile,
   }
   const unique = new Set(Object.values(names))
   assert(unique.size === Object.keys(names).length, 'release artifact names must be unique')
   for (const [key, value] of Object.entries(names)) assertBasename(value, `${key} artifact`)
   return names
+}
+
+/** 설치 파일에 든 GPL 글꼴의 소스 묶음. 검토한 파일과 바이트가 같아야 릴리스에 넣는다. */
+function validateFontSource(path, containmentRoot) {
+  let item = null
+  try {
+    item = requireRegularFile(path, 'Liberation font source archive', containmentRoot)
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+  }
+  assert(item, `Liberation font source archive is missing: ${LIBERATION.sourceFile}`)
+  assert(
+    item.size === LIBERATION.sourceSize && digest(path, 'sha256') === LIBERATION.sourceSha256,
+    'Liberation font source archive is not the reviewed file (size or SHA-256 differs)',
+  )
 }
 
 function validateLatest(path, installerPath, installerName, version) {
@@ -464,7 +482,7 @@ function fileMetadata(path, name) {
 function expectedManifest({ root, assetsDir, names, policy, policyState, source, tag, commit, latest }) {
   const packageLockPath = resolve(root, 'package-lock.json')
   requireRegularFile(packageLockPath, 'package-lock.json')
-  const artifacts = [names.installer, names.blockmap, names.latest].map((name) =>
+  const artifacts = [names.installer, names.blockmap, names.latest, names.fontSource].map((name) =>
     fileMetadata(safeJoin(assetsDir, name), name),
   )
 
@@ -516,7 +534,7 @@ function manifestBytes(manifest) {
 }
 
 function checksumBytes(assetsDir, names) {
-  const covered = [names.installer, names.blockmap, names.latest, names.manifest].sort(compareAscii)
+  const covered = [names.installer, names.blockmap, names.latest, names.manifest, names.fontSource].sort(compareAscii)
   const lines = covered.map((name) => `${digest(safeJoin(assetsDir, name), 'sha256')}  ${name}`)
   return Buffer.from(`${lines.join('\n')}\n`, 'utf8')
 }
@@ -534,6 +552,7 @@ function assertExactAssets(assetsDir, names) {
 }
 
 async function verifyAssets({ root, assetsDir, names, policy, policyState, source, tag, commit }) {
+  validateFontSource(safeJoin(assetsDir, names.fontSource), assetsDir)
   assertExactAssets(assetsDir, names)
   const installer = safeJoin(assetsDir, names.installer)
   const latestPath = safeJoin(assetsDir, names.latest)
@@ -570,6 +589,7 @@ async function main() {
       'release-dir': { type: 'string' },
       'assets-dir': { type: 'string' },
       'signature-report': { type: 'string' },
+      'font-source': { type: 'string' },
       tag: { type: 'string' },
       sha: { type: 'string' },
     },
@@ -591,6 +611,8 @@ async function main() {
   const names = artifactNames(policyState, source.version)
 
   if (mode === 'prepare') {
+    const fontSource = resolve(root, requireString(values['font-source'], '--font-source'))
+    validateFontSource(fontSource)
     let signatureReport = null
     if (policyState.signing) {
       signatureReport = resolve(root, requireString(values['signature-report'], '--signature-report'))
@@ -606,6 +628,7 @@ async function main() {
     for (const key of ['installer', 'blockmap', 'latest']) {
       copyFileSync(build[key], safeJoin(assetsDir, names[key]))
     }
+    copyFileSync(fontSource, safeJoin(assetsDir, names.fontSource))
 
     const manifest = expectedManifest({
       root,
@@ -623,6 +646,11 @@ async function main() {
   }
 
   const manifest = await verifyAssets({ root, assetsDir, names, policy, policyState, source, tag, commit })
+  // 이후 작업이 다시 내려받은 묶음이 방금 검증한 것과 같은지 대조할 기준값.
+  if (mode === 'verify' && process.env.GITHUB_OUTPUT) {
+    const checksums = digest(safeJoin(assetsDir, names.checksums), 'sha256')
+    appendFileSync(process.env.GITHUB_OUTPUT, `checksums_sha256=${checksums}\n`, 'utf8')
+  }
   process.stdout.write(`${JSON.stringify({ mode, assets: Object.values(names), manifest }, null, 2)}\n`)
 }
 

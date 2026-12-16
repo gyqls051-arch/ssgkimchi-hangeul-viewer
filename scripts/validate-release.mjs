@@ -4,6 +4,7 @@ import { appendFileSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { parseArgs } from 'node:util'
+import { LIBERATION } from './compliance-lib.mjs'
 
 const STABLE_TAG_PATTERN = '^v(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$'
 const STABLE_TAG = new RegExp(STABLE_TAG_PATTERN)
@@ -256,6 +257,7 @@ function validatePackageAndLock(packageJson, lock, policyState) {
 
 function validateBuilder(builder, packageName, policyState) {
   requireYamlScalar(builder, 'copyright', policyState.legal.copyright)
+  requireYamlScalar(builder, 'extends', 'file:scripts/block-direct-publish.cjs')
   requireYamlScalar(builder, 'provider', 'github')
   const [owner, repositoryName] = policyState.repositorySlug.split('/')
   requireYamlScalar(builder, 'owner', owner)
@@ -278,6 +280,7 @@ function validateBuilder(builder, packageName, policyState) {
   for (const resource of [
     'LICENSE',
     'THIRD_PARTY_NOTICES.txt',
+    'LIBERATION_FONTS_LICENSE.txt',
     'PRIVACY.md',
     'SUPPORT.md',
     'sbom.cdx.json',
@@ -396,6 +399,8 @@ function main() {
     repository: policyState.repositorySlug,
     installer,
     blockmap,
+    font_source: LIBERATION.sourceFile,
+    font_source_url: LIBERATION.sourceUrl,
     product_executable: policyState.windows.productExecutable,
     signing: String(policyState.signing),
     publisher_name: policyState.publisherName ?? '',

@@ -22,7 +22,7 @@
       "hotfix": {
         "allowed": true,
         "requiresNewVersion": true,
-        "description": "A hotfix is a new stable semantic version and follows the complete signed release pipeline."
+        "description": "A hotfix is a new stable semantic version and follows the complete release pipeline."
       },
       "yank": {
         "allowed": true,

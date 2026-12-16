@@ -46,6 +46,18 @@ function withoutSecurityHeaders(
   )
 }
 
+/**
+ * 맞춤법 검사를 세션에서 끈다. 창의 spellcheck 설정이나 setSpellCheckerEnabled(false) 만으로는
+ * 세션이 만들어질 때 Google 서버에서 사전을 내려받는 것을 막지 못한다. 받을 언어까지 비워야 한다.
+ * 첫 세션보다 먼저 불러야 한다.
+ */
+export function disableSpellCheckDownloads(): void {
+  app.on('session-created', (created) => {
+    created.setSpellCheckerEnabled(false)
+    created.setSpellCheckerLanguages([])
+  })
+}
+
 export function applySecurity(isDev: boolean): void {
   const ses = session.defaultSession
   const csp = isDev ? DEV_CSP : PROD_CSP
@@ -76,25 +88,9 @@ export function applySecurity(isDev: boolean): void {
       if (!isTrustedRendererUrl(url)) event.preventDefault()
     })
 
-    // Electron의 runtime 이벤트가 현재 bundled 타입 정의에는 빠져 있어 최소 구조만 국소 선언한다.
-    const frameNavigationContents = contents as typeof contents & {
-      on(
-        event: 'will-frame-navigate',
-        listener: (
-          event: { preventDefault(): void },
-          details: { isMainFrame: boolean; url: string }
-        ) => void
-      ): typeof contents
-    }
-    frameNavigationContents.on(
-      'will-frame-navigate',
-      (
-        event: { preventDefault(): void },
-        details: { isMainFrame: boolean; url: string }
-      ) => {
-        if (!details.isMainFrame || !isTrustedRendererUrl(details.url)) event.preventDefault()
-      }
-    )
+    contents.on('will-frame-navigate', (details) => {
+      if (!details.isMainFrame || !isTrustedRendererUrl(details.url)) details.preventDefault()
+    })
 
     contents.on('will-attach-webview', (event) => event.preventDefault())
   })

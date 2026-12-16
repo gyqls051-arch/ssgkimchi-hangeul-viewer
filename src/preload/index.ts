@@ -1,27 +1,58 @@
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
-import type { ViewerApi, OpenedFile, RecentItem, UpdateSnapshot } from './api'
+import type {
+  DocView,
+  DocumentZoomCommand,
+  LegalDocumentId,
+  OpenedDocumentMessage,
+  OpenFailure,
+  RecentItem,
+  UpdateSnapshot,
+  ViewerApi
+} from './api'
+import type { AppMenuId } from '../shared/appMenu'
 
 const api: ViewerApi = {
   openFileDialog: () => ipcRenderer.invoke('dialog:open'),
 
-  onOpenIntent: (cb: () => void): (() => void) => {
-    const listener = (): void => cb()
+  onOpenIntent: (cb: (seq: number, cancels: number) => void): (() => void) => {
+    const listener = (_e: IpcRendererEvent, seq: number, cancels: number): void => cb(seq, cancels)
     ipcRenderer.on('open-file-start', listener)
     return () => ipcRenderer.removeListener('open-file-start', listener)
   },
 
-  onOpenFile: (cb: (file: OpenedFile) => void): (() => void) => {
-    const listener = (_e: IpcRendererEvent, file: OpenedFile): void => cb(file)
+  onOpenCancelled: (cb: (seq: number) => void): (() => void) => {
+    const listener = (_e: IpcRendererEvent, seq: number): void => cb(seq)
+    ipcRenderer.on('open-file-cancelled', listener)
+    return () => ipcRenderer.removeListener('open-file-cancelled', listener)
+  },
+
+  onOpenFile: (cb: (file: OpenedDocumentMessage) => void): (() => void) => {
+    const listener = (_e: IpcRendererEvent, file: OpenedDocumentMessage): void => cb(file)
     ipcRenderer.on('open-file', listener)
     return () => ipcRenderer.removeListener('open-file', listener)
   },
 
-  cancelPendingOpen: (): void => ipcRenderer.send('open:cancel'),
+  onOpenFailed: (cb: (failure: OpenFailure) => void): (() => void) => {
+    const listener = (_e: IpcRendererEvent, failure: OpenFailure): void => cb(failure)
+    ipcRenderer.on('open-file-failed', listener)
+    return () => ipcRenderer.removeListener('open-file-failed', listener)
+  },
+  retryOpen: (seq: number): Promise<boolean> => ipcRenderer.invoke('open:retry', seq),
+  openInDefaultApp: (seq: number): Promise<boolean> => ipcRenderer.invoke('open:default-app', seq),
+  saveView: (seq: number, view: DocView): void => ipcRenderer.send('view:save', seq, view),
+
+  cancelPendingOpen: (cancels: number): void => ipcRenderer.send('open:cancel', cancels),
 
   onPrint: (cb: () => void): (() => void) => {
     const listener = (): void => cb()
     ipcRenderer.on('menu:print', listener)
     return () => ipcRenderer.removeListener('menu:print', listener)
+  },
+
+  onDocumentZoom: (cb: (command: DocumentZoomCommand) => void): (() => void) => {
+    const listener = (_event: IpcRendererEvent, command: DocumentZoomCommand): void => cb(command)
+    ipcRenderer.on('menu:document-zoom', listener)
+    return () => ipcRenderer.removeListener('menu:document-zoom', listener)
   },
 
   notifyReady: (): void => ipcRenderer.send('renderer-ready'),
@@ -44,7 +75,10 @@ const api: ViewerApi = {
 
   listRecent: (): Promise<RecentItem[]> => ipcRenderer.invoke('recent:list'),
   openRecent: (id: string): Promise<boolean> => ipcRenderer.invoke('recent:open', id),
+  removeRecent: (id: string): Promise<void> => ipcRenderer.invoke('recent:remove', id),
   clearRecent: (): Promise<void> => ipcRenderer.invoke('recent:clear'),
+
+  runMenuItem: (id: AppMenuId): void => ipcRenderer.send('menu:run', id),
 
   onShowExitDialog: (cb: () => void): (() => void) => {
     const listener = (): void => cb()
@@ -54,8 +88,23 @@ const api: ViewerApi = {
   cancelExit: (): void => ipcRenderer.send('exit:cancel'),
   confirmExit: (): void => ipcRenderer.send('exit:confirm'),
 
+  openPromo: (): Promise<boolean> => ipcRenderer.invoke('promo:open'),
+  readLegalDocument: (id: LegalDocumentId): Promise<string | null> =>
+    ipcRenderer.invoke('legal:read', id),
+  revealChromiumNotices: (): Promise<boolean> => ipcRenderer.invoke('legal:reveal-chromium'),
+  onShowInfoDialog: (cb: () => void): (() => void) => {
+    const listener = (): void => cb()
+    ipcRenderer.on('show-info-dialog', listener)
+    return () => ipcRenderer.removeListener('show-info-dialog', listener)
+  },
+
   getUpdateState: (): Promise<UpdateSnapshot | null> => ipcRenderer.invoke('update:get-state'),
   checkForUpdates: (): Promise<UpdateSnapshot | null> => ipcRenderer.invoke('update:check'),
+  setUpdateAutoCheck: (enabled: boolean): Promise<UpdateSnapshot | null> =>
+    ipcRenderer.invoke('update:set-auto-check', enabled),
+  snoozeUpdate: (): Promise<UpdateSnapshot | null> => ipcRenderer.invoke('update:snooze'),
+  skipUpdate: (): Promise<UpdateSnapshot | null> => ipcRenderer.invoke('update:skip'),
+  resumeUpdateAlerts: (): Promise<UpdateSnapshot | null> => ipcRenderer.invoke('update:resume-alerts'),
   downloadUpdate: (): Promise<UpdateSnapshot | null> => ipcRenderer.invoke('update:download'),
   cancelUpdateDownload: (): Promise<UpdateSnapshot | null> => ipcRenderer.invoke('update:cancel'),
   installUpdate: (): Promise<UpdateSnapshot | null> => ipcRenderer.invoke('update:install'),

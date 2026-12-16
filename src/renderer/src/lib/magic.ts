@@ -5,7 +5,7 @@
 export interface Magic {
   /** "%PDF" */
   isPdf: boolean
-  /** ZIP 컨테이너: OOXML(docx/xlsx/pptx) + HWPX */
+  /** ZIP 컨테이너: OOXML(docx/xlsx) + HWPX */
   isZip: boolean
   /** OLE2 복합 문서: HWP5 + 구형 doc/xls/ppt */
   isOle: boolean

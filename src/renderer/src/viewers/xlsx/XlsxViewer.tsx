@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -7,6 +8,9 @@ import {
 } from 'react'
 import type { ViewerProps } from '../types'
 import { createLogger } from '../../lib/logger'
+import { DocActionsContext, DocError, DocLoading, parseProblem, technicalDetail } from '../../shell/DocStatus'
+import DocBar from '../../shell/DocBar'
+import Icon from '../../shell/Icon'
 import './xlsx.css'
 
 const log = createLogger('xlsx')
@@ -45,6 +49,7 @@ type WorkerResponse =
   | { type: 'error'; generation: number; requestId?: number; message: string }
 
 export default function XlsxViewer({ doc }: ViewerProps) {
+  const { retry } = useContext(DocActionsContext)
   const workerRef = useRef<Worker | null>(null)
   const generationRef = useRef(0)
   const requestRef = useRef(0)
@@ -55,6 +60,8 @@ export default function XlsxViewer({ doc }: ViewerProps) {
   const [sheet, setSheet] = useState<SheetView | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  // 워커가 보낸 원문. 안내 문구에 섞지 않고 접힌 기술 정보에만 보인다.
+  const [errorDetail, setErrorDetail] = useState('')
 
   const clearWorkerTimeout = useCallback(() => {
     if (timeoutRef.current !== undefined) window.clearTimeout(timeoutRef.current)
@@ -65,7 +72,7 @@ export default function XlsxViewer({ doc }: ViewerProps) {
     (sheetIndex: number, rowStart: number, columnStart: number): void => {
       const worker = workerRef.current
       if (!worker) {
-        setError('Excel 문서 처리 프로세스를 사용할 수 없습니다.')
+        setError('Excel 문서 처리 작업을 사용할 수 없습니다.')
         setLoading(false)
         return
       }
@@ -74,6 +81,7 @@ export default function XlsxViewer({ doc }: ViewerProps) {
       clearWorkerTimeout()
       setLoading(true)
       setError(null)
+      setErrorDetail('')
       worker.postMessage({
         type: 'sheet',
         generation,
@@ -86,7 +94,7 @@ export default function XlsxViewer({ doc }: ViewerProps) {
         if (generation !== generationRef.current || requestId !== requestRef.current) return
         worker.terminate()
         if (workerRef.current === worker) workerRef.current = null
-        setError('Excel 시트 표시 시간이 안전 한도를 초과해 작업 프로세스를 종료했습니다.')
+        setError('Excel 시트 표시 시간이 안전 한도를 초과해 작업을 멈췄습니다.')
         setLoading(false)
       }, SHEET_TIMEOUT_MS)
     },
@@ -100,6 +108,7 @@ export default function XlsxViewer({ doc }: ViewerProps) {
     setSheet(null)
     setActive(0)
     setError(null)
+    setErrorDetail('')
     setLoading(true)
 
     const worker = new Worker(new URL('./xlsx.worker.ts', import.meta.url), {
@@ -126,7 +135,8 @@ export default function XlsxViewer({ doc }: ViewerProps) {
         if (message.requestId !== undefined && message.requestId !== requestRef.current) return
         clearWorkerTimeout()
         log.error('XLSX worker 실패', message.message)
-        setError(message.message || 'Excel 문서를 처리할 수 없습니다.')
+        setError('이 시트를 표시하지 못했습니다. 다른 시트를 고르거나 문서를 다시 열어 주세요.')
+        setErrorDetail(technicalDetail(message.message))
         setLoading(false)
         return
       }
@@ -140,7 +150,7 @@ export default function XlsxViewer({ doc }: ViewerProps) {
       if (generation !== generationRef.current) return
       clearWorkerTimeout()
       log.error('XLSX worker 오류', event.message)
-      setError('Excel 문서 처리 프로세스가 중단되었습니다.')
+      setError('Excel 문서 처리 작업이 중단되었습니다.')
       setLoading(false)
       worker.terminate()
       if (workerRef.current === worker) workerRef.current = null
@@ -206,8 +216,65 @@ export default function XlsxViewer({ doc }: ViewerProps) {
     [active, requestSheet, sheet]
   )
 
+  const moves = sheet
+    ? [
+        {
+          label: '이전 행',
+          disabled: sheet.rowStart <= sheet.firstRow || loading,
+          run: () => moveRows(-ROW_WINDOW)
+        },
+        {
+          label: '다음 행',
+          disabled: sheet.rowStart + sheet.rows.length >= sheet.firstRow + sheet.totalRows || loading,
+          run: () => moveRows(ROW_WINDOW)
+        },
+        {
+          label: '이전 열',
+          disabled: sheet.columnStart <= sheet.firstColumn || loading,
+          run: () => moveColumns(-COLUMN_WINDOW)
+        },
+        {
+          label: '다음 열',
+          disabled:
+            sheet.columnStart + sheet.columns.length >= sheet.firstColumn + sheet.totalColumns ||
+            loading,
+          run: () => moveColumns(COLUMN_WINDOW)
+        }
+      ]
+    : []
+
   return (
     <div className="xlsx">
+      <DocBar name={doc.name} ext={doc.ext} format="Excel" toolsLabel="Excel 문서 보기 도구">
+        {sheet && (
+          <>
+            <div
+              className="xlsx-windowbar__status"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              <span>
+                행 {sheet.rows.length ? sheet.rows[0].number : 0}–
+                {sheet.rows.at(-1)?.number ?? 0} / {sheet.totalRows.toLocaleString()}, 열{' '}
+                {sheet.columns[0] ?? '-'}–{sheet.columns.at(-1) ?? '-'} /{' '}
+                {sheet.totalColumns.toLocaleString()}
+                {loading ? ' (불러오는 중)' : ''}
+              </span>
+              {sheet.truncatedCells > 0 && (
+                <span>긴 셀 {sheet.truncatedCells}개는 4,096자로 제한했습니다.</span>
+              )}
+            </div>
+            <div className="docbar__group" role="group" aria-label="표시 범위 이동">
+              {moves.map(({ label, disabled, run }) => (
+                <button key={label} type="button" className="textbtn" disabled={disabled} onClick={run}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </DocBar>
       {error && sheet && (
         <div
           className="xlsx-status xlsx-status--error xlsx-status--inline"
@@ -215,69 +282,17 @@ export default function XlsxViewer({ doc }: ViewerProps) {
           aria-live="assertive"
           aria-atomic="true"
         >
-          <span aria-hidden>⚠️</span>
+          <Icon name="alert" />
           <span>{error}</span>
-        </div>
-      )}
-
-      {sheet && (
-        <div className="xlsx-windowbar">
-          <div
-            className="xlsx-windowbar__status"
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-          >
-            <span>
-              행 {sheet.rows.length ? sheet.rows[0].number : 0}–
-              {sheet.rows.at(-1)?.number ?? 0} / {sheet.totalRows.toLocaleString()}, 열{' '}
-              {sheet.columns[0] ?? '-'}–{sheet.columns.at(-1) ?? '-'} /{' '}
-              {sheet.totalColumns.toLocaleString()}
-              {loading ? ' (불러오는 중)' : ''}
-            </span>
-            {sheet.truncatedCells > 0 && (
-              <span>긴 셀 {sheet.truncatedCells}개는 4,096자로 제한했습니다.</span>
-            )}
-          </div>
-          <div className="xlsx-windowbar__actions" role="group" aria-label="표시 범위 이동">
-            <button
-              type="button"
-              className="textbtn"
-              disabled={sheet.rowStart <= sheet.firstRow || loading}
-              onClick={() => moveRows(-ROW_WINDOW)}
-            >
-              이전 행
-            </button>
-            <button
-              type="button"
-              className="textbtn"
-              disabled={
-                sheet.rowStart + sheet.rows.length >= sheet.firstRow + sheet.totalRows || loading
-              }
-              onClick={() => moveRows(ROW_WINDOW)}
-            >
-              다음 행
-            </button>
-            <button
-              type="button"
-              className="textbtn"
-              disabled={sheet.columnStart <= sheet.firstColumn || loading}
-              onClick={() => moveColumns(-COLUMN_WINDOW)}
-            >
-              이전 열
-            </button>
-            <button
-              type="button"
-              className="textbtn"
-              disabled={
-                sheet.columnStart + sheet.columns.length >=
-                  sheet.firstColumn + sheet.totalColumns || loading
-              }
-              onClick={() => moveColumns(COLUMN_WINDOW)}
-            >
-              다음 열
-            </button>
-          </div>
+          {errorDetail && (
+            <details className="doc-status__detail">
+              <summary>기술 정보</summary>
+              <pre>{errorDetail}</pre>
+            </details>
+          )}
+          <button type="button" className="textbtn" onClick={retry}>
+            문서 다시 열기
+          </button>
         </div>
       )}
 
@@ -291,22 +306,10 @@ export default function XlsxViewer({ doc }: ViewerProps) {
         tabIndex={0}
       >
         {error && !sheet && (
-          <div
-            className="xlsx-status xlsx-status--error"
-            role="alert"
-            aria-live="assertive"
-            aria-atomic="true"
-          >
-            <div className="xlsx-status__icon" aria-hidden>
-              ⚠️
-            </div>
-            <div>{error}</div>
-          </div>
+          <DocError className="xlsx-status--error" problem={parseProblem('Excel', errorDetail || error)} />
         )}
         {loading && !sheet && !error && (
-          <div className="xlsx-status" role="status" aria-live="polite" aria-atomic="true">
-            Excel 문서를 안전한 작업 프로세스에서 분석하는 중…
-          </div>
+          <DocLoading text="Excel 문서를 분석하는 중…" />
         )}
         {sheet && (
           <table className="xlsx-grid">

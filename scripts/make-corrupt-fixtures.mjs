@@ -31,6 +31,5 @@ await writeFile(join(dir, 'corrupt.pdf'), pdf)
 await writeFile(join(dir, 'corrupt.hwp'), ole)
 await writeFile(join(dir, 'corrupt.docx'), zip)
 await writeFile(join(dir, 'corrupt.xlsx'), zip)
-await writeFile(join(dir, 'corrupt.pptx'), zip)
 
-console.log('[corrupt] wrote 5 corrupt fixtures →', dir)
+console.log('[corrupt] wrote 4 corrupt fixtures →', dir)

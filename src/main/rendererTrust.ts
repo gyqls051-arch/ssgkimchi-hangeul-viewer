@@ -8,10 +8,17 @@ import type {
 } from 'electron'
 
 export const TRUSTED_APP_RENDERER_URL = 'app://bundle/index.html'
-const MAX_EXTERNAL_URL_LENGTH = 2_048
+export const MAX_EXTERNAL_URL_LENGTH = 2_048
 
 type TrustedIpcEvent = Pick<IpcMainEvent | IpcMainInvokeEvent, 'sender'> & {
   senderFrame?: WebFrameMain | null
+}
+
+/** 개발 실행에서만 설정한다. 설치본은 항상 null 이라 app:// 진입 문서만 신뢰한다. */
+let devRendererUrl: string | null = null
+
+export function allowDevRenderer(isPackaged: boolean, value: string | undefined): void {
+  devRendererUrl = isPackaged || !value ? null : (parseUrl(value)?.href ?? null)
 }
 
 function parseUrl(value: string): URL | null {
@@ -30,25 +37,17 @@ function containsControlCharacter(value: string): boolean {
   return false
 }
 
-function configuredDevRendererUrl(): URL | null {
-  const value = process.env['ELECTRON_RENDERER_URL']
-  return value ? parseUrl(value) : null
-}
-
-/** app:// 진입 문서 또는 실제 Vite 진입 URL과 URL 객체 기준으로 정확히 일치하는지 검사한다. */
+/** app:// 진입 문서(개발 실행이면 Vite 진입 URL 포함)와 URL 객체 기준으로 정확히 일치하는지 검사한다. */
 export function isTrustedRendererUrl(value: string): boolean {
   const candidate = parseUrl(value)
   if (!candidate) return false
 
-  const appUrl = new URL(TRUSTED_APP_RENDERER_URL)
-  if (candidate.href === appUrl.href) return true
-
-  const devUrl = configuredDevRendererUrl()
-  return devUrl !== null && candidate.href === devUrl.href
+  return candidate.href === TRUSTED_APP_RENDERER_URL || candidate.href === devRendererUrl
 }
 
-function liveTopFrame(contents: WebContents, eventFrame?: WebFrameMain | null): WebFrameMain | null {
-  if (contents.isDestroyed()) return null
+function liveTopFrame(contents: WebContents, frame?: WebFrameMain | null): WebFrameMain | null {
+  // senderFrame 이 null 이면 보낸 프레임이 이미 이동했거나 사라진 것이므로 거부한다.
+  if (!frame || contents.isDestroyed()) return null
 
   let mainFrame: WebFrameMain
   try {
@@ -57,9 +56,6 @@ function liveTopFrame(contents: WebContents, eventFrame?: WebFrameMain | null): 
     return null
   }
 
-  // 실제 IPC에는 senderFrame이 있다. 직접 main-side emit을 쓰는 기존 smoke/E2E는
-  // sender만 전달하므로 그 경우에도 현재 mainFrame 자체를 검증해 동일한 경계를 유지한다.
-  const frame = eventFrame ?? mainFrame
   if (frame !== mainFrame || frame.detached || frame.parent !== null || frame.top !== frame) return null
   return frame
 }

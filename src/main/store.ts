@@ -3,7 +3,9 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
-import type { RecentItem } from '../preload/api'
+import { normalizeDocView } from '../shared/docView'
+import { DEFAULT_UPDATE_PREFS, normalizeUpdatePrefs } from '../shared/updatePrefs'
+import type { DocView, RecentItem, UpdatePrefs } from '../preload/api'
 
 /** userData 아래 JSON 파일 경로 */
 const filePath = (name: string): string => join(app.getPath('userData'), name)
@@ -49,6 +51,8 @@ export interface RecentEntry {
   name: string
   ext: string
   openedAt: number
+  /** 이 문서를 마지막으로 보던 위치 (한글·PDF) */
+  view?: DocView
 }
 
 export interface NewRecentEntry {
@@ -101,12 +105,15 @@ function normalizeRecentList(value: unknown): { entries: RecentEntry[]; changed:
 
     const id = typeof item.id === 'string' && UUID_PATTERN.test(item.id) ? item.id : randomUUID()
     if (id !== item.id || canonicalPath !== item.path) changed = true
+    const view = normalizeDocView(item.view)
+    if (!view && item.view !== undefined) changed = true
     entries.push({
       id,
       path: canonicalPath,
       name: item.name,
       ext: item.ext.toLowerCase(),
-      openedAt: item.openedAt
+      openedAt: item.openedAt,
+      ...(view ? { view } : {})
     })
     if (entries.length === RECENT_MAX) {
       if (value.length > entries.length) changed = true
@@ -165,18 +172,41 @@ export function addRecent(entry: NewRecentEntry): Promise<void> {
       path: canonicalPath,
       name: entry.name,
       ext: entry.ext.toLowerCase(),
-      openedAt: entry.openedAt
+      openedAt: entry.openedAt,
+      ...(previous?.view ? { view: previous.view } : {})
     }
     return [next, ...list.filter((item) => item.path !== canonicalPath)]
   })
 }
 
-export function removeRecentPath(path: string): Promise<void> {
+/** 저장을 기다리지 않고 곧바로 다시 열어도 마지막 위치로 가게 하는 이번 실행의 기억 */
+const recentViews = new Map<string, DocView>()
+
+export function removeRecent(id: string): Promise<void> {
+  recentViews.clear()
+  return mutateRecent((list) => list.filter((entry) => entry.id !== id))
+}
+
+/** 최근 목록에 남아 있는 문서의 보기 위치만 기억한다. 목록을 비우면 위치도 함께 지워진다. */
+export function saveRecentView(path: string, view: DocView): Promise<void> {
   const canonicalPath = resolve(path)
-  return mutateRecent((list) => list.filter((entry) => entry.path !== canonicalPath))
+  recentViews.set(canonicalPath, view)
+  return mutateRecent((list) =>
+    list.map((entry) => (entry.path === canonicalPath ? { ...entry, view } : entry))
+  )
+}
+
+/** 문서 열기가 밀린 목록 저장을 기다리지 않도록 큐를 거치지 않고 읽는다. */
+export async function getRecentView(path: string): Promise<DocView | undefined> {
+  const canonicalPath = resolve(path)
+  const remembered = recentViews.get(canonicalPath)
+  if (remembered) return remembered
+  const { entries } = await loadRecent()
+  return entries.find((entry) => entry.path === canonicalPath)?.view
 }
 
 export function clearRecent(): Promise<void> {
+  recentViews.clear()
   return mutateRecent(() => [])
 }
 
@@ -291,4 +321,33 @@ export async function reconcileUpdateInstallMarker(currentVersion: string): Prom
   }
   await clearUpdateInstallMarker()
   return marker.fromVersion === currentVersion && marker.targetVersion !== currentVersion
+}
+
+/* ── 설정 ────────────────────────────────── */
+const SETTINGS_FILE = 'settings.json'
+
+/** 새 버전 알림 설정. 파일이 아직 없는 첫 실행은 기본값, 있는데 읽지 못하면 자동 확인을 끈다. */
+export async function getUpdatePrefs(): Promise<UpdatePrefs> {
+  let value: unknown
+  try {
+    value = JSON.parse(await readFile(filePath(SETTINGS_FILE), 'utf8')) as unknown
+  } catch (error: unknown) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { ...DEFAULT_UPDATE_PREFS }
+    console.error('[store] 설정을 읽지 못해 시작할 때 확인을 끕니다:', error)
+  }
+  return normalizeUpdatePrefs(value, Date.now())
+}
+
+// 빠르게 켜고 꺼도 누른 순서대로 저장되어 마지막 선택이 남는다.
+let settingsTail: Promise<void> = Promise.resolve()
+
+export function saveUpdatePrefs(prefs: UpdatePrefs): Promise<void> {
+  const result = settingsTail.then(() => writeJsonAtomic(SETTINGS_FILE, prefs))
+  settingsTail = result.catch(() => undefined)
+  return result
+}
+
+/** 종료 직전, 이미 요청한 저장이 모두 끝날 때까지 기다린다. */
+export async function flushStore(): Promise<void> {
+  await Promise.all([recentTail, settingsTail])
 }

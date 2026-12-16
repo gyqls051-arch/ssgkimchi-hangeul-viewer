@@ -5,69 +5,40 @@
   min-height: 0;
 }
 
-/* ── Toolbar ─────────────────────────────── */
-.pdf-toolbar {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 6px 12px;
-  background: var(--bg-elev);
-  border-bottom: 1px solid var(--border);
-  flex-wrap: wrap;
-}
-.pdf-toolbar__group {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.pdf-toolbar__total {
-  color: var(--text-dim);
-  font-size: 13px;
-}
-.pdf-pageinput {
-  width: 52px;
-  text-align: center;
-  font: inherit;
-  color: var(--text);
-  background: var(--bg-stage);
-  border: 1px solid var(--control-border);
-  border-radius: 6px;
-  padding: 4px 6px;
-  -moz-appearance: textfield;
-}
-.pdf-pageinput::-webkit-inner-spin-button {
-  appearance: none;
-  margin: 0;
-}
-.pdf-zoom {
-  min-width: 48px;
-  text-align: center;
-  font-size: 13px;
-  color: var(--text-dim);
-}
-
-/* ── Search ──────────────────────────────── */
+/* ── 검색 ────────────────────────────────── */
+/* 폭을 고정해 결과 글자가 나타나도 도구 줄이 두 줄로 밀리지 않는다 */
 .pdf-search {
-  margin-left: auto;
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+  width: 264px;
 }
 .pdf-search__input {
-  font: inherit;
-  color: var(--text);
-  background: var(--bg-stage);
-  border: 1px solid var(--control-border);
-  border-radius: 6px;
-  padding: 5px 10px;
-  width: 180px;
+  flex: 1 1 0;
+}
+/* 검색까지 들어가는 PDF 는 다른 형식보다 간격을 줄인다 */
+@media (max-width: 1100px) {
+  .docbar:has(.pdf-search) {
+    padding-inline: 16px;
+    column-gap: 14px;
+  }
+  .docbar:has(.pdf-search) .docbar__group {
+    gap: 5px;
+  }
+  .docbar:has(.pdf-search) .docbar__file {
+    flex-basis: 130px;
+  }
+}
+/* 지우기 표시의 기본 파란색을 없앤다 */
+.pdf-search__input::-webkit-search-cancel-button {
+  filter: grayscale(1) brightness(0.4);
 }
 .pdf-search__count {
-  font-size: 12px;
-  color: var(--text-dim);
-  min-width: 44px;
-  text-align: center;
+  margin-left: 2px;
+  font-size: 14px;
+  color: var(--mute);
+  white-space: nowrap;
 }
 
 /* ── Body / scroll / pages ───────────────── */
@@ -83,7 +54,7 @@
   /* 스크롤바 공간을 항상 확보 — 스크롤바 출현/소멸로 너비가 출렁여 fit-width 배율이
      떨려서 텍스트레이어가 어긋나고 선택이 깜빡이던 문제 방지 */
   scrollbar-gutter: stable;
-  background: #1a1b1e;
+  background: var(--canvas);
 }
 .pdf-pages {
   display: flex;
@@ -95,7 +66,7 @@
 .pdf-page {
   position: relative;
   background: #fff;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--page-shadow);
   /* flex 정렬 제거: 캔버스와 텍스트레이어가 (0,0) 기준으로 정확히 겹치게 */
   line-height: 0;
   max-width: none;
@@ -201,63 +172,47 @@
 .pdf-thumbs {
   flex: 0 0 168px;
   overflow-y: auto;
-  background: var(--bg-elev);
-  border-right: 1px solid var(--border);
+  background: var(--paper);
+  border-right: 1px solid var(--line);
   padding: 10px;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 .pdf-thumb {
+  flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
   padding: 6px;
+  color: inherit;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 12px;
   cursor: pointer;
 }
 .pdf-thumb:hover {
-  background: var(--bg-stage);
+  background: #19181e0d;
 }
 .pdf-thumb--active,
 .pdf-thumb[aria-current='page'] {
-  border-color: #8dbcf2;
-  background: rgba(29, 95, 174, 0.32);
+  border-color: var(--ink);
+  background: var(--brand-soft);
 }
 .pdf-thumb__canvas {
   width: 130px;
   height: auto;
   background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
 }
 .pdf-thumb__placeholder {
   width: 130px;
   height: 168px;
-  background: var(--bg-stage);
+  background: var(--soft);
   border-radius: 3px;
 }
 .pdf-thumb__num {
-  font-size: 11px;
-  color: var(--text-dim);
-}
-
-/* ── Status (loading / error) ────────────── */
-.pdf-status {
-  margin: auto;
-  padding: 40px;
-  color: var(--text-dim);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  text-align: center;
-}
-.pdf-status__icon {
-  font-size: 40px;
-}
-.pdf-status--error {
-  color: var(--text);
+  font-size: 13px;
+  font-weight: 710;
 }

@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { createLogger } from '../lib/logger'
+import { DocError, parseProblem } from './DocStatus'
 
 const log = createLogger('viewer')
 
@@ -27,15 +28,7 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   render(): ReactNode {
     if (this.state.error) {
-      return (
-        <div className="viewer-error" role="alert" aria-live="assertive" aria-atomic="true">
-          <div className="viewer-error__icon" aria-hidden>
-            ⚠️
-          </div>
-          <div className="viewer-error__title">문서를 표시할 수 없습니다</div>
-          <div className="viewer-error__detail">{this.state.error.message}</div>
-        </div>
-      )
+      return <DocError problem={parseProblem('이', this.state.error)} />
     }
     return this.props.children
   }

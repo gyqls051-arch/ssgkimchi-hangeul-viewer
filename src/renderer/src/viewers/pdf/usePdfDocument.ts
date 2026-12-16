@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { pdfjsLib, PDFJS_ASSET_OPTIONS } from './pdfjs'
 import { createLogger } from '../../lib/logger'
+import { parseProblem, type DocProblem } from '../../shell/DocStatus'
 
 const log = createLogger('pdf')
 
@@ -9,7 +10,7 @@ export interface PdfDocState {
   pdf: PDFDocumentProxy | null
   numPages: number
   loading: boolean
-  error: string | null
+  error: DocProblem | null
 }
 
 /** ArrayBuffer 로부터 PDFDocumentProxy 를 로드하는 훅 (정리·취소 안전) */
@@ -36,7 +37,7 @@ export function usePdfDocument(bytes: ArrayBuffer): PdfDocState {
         pdf: null,
         numPages: 0,
         loading: false,
-        error: `PDF를 열 수 없습니다: ${(err as Error)?.message ?? String(err)}`
+        error: parseProblem('PDF', err)
       })
       return
     }
@@ -51,12 +52,16 @@ export function usePdfDocument(bytes: ArrayBuffer): PdfDocState {
       (err: unknown) => {
         if (cancelled) return
         const name = (err as { name?: string })?.name
-        const message =
+        const problem: DocProblem =
           name === 'PasswordException'
-            ? '암호로 보호된 PDF입니다. (암호 입력은 아직 지원하지 않습니다)'
-            : `PDF를 열 수 없습니다: ${(err as Error)?.message ?? String(err)}`
+            ? {
+                title: '암호가 걸린 PDF입니다',
+                cause: '이 뷰어는 아직 PDF 암호 입력을 지원하지 않습니다.',
+                fix: 'PDF를 만든 프로그램에서 암호를 해제해 저장한 파일을 열어 주세요.'
+              }
+            : parseProblem('PDF', err)
         log.error('PDF 로드 실패', err)
-        setState({ pdf: null, numPages: 0, loading: false, error: message })
+        setState({ pdf: null, numPages: 0, loading: false, error: problem })
       }
     )
 

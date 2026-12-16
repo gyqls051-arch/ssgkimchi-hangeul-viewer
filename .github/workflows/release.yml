@@ -25,6 +25,8 @@ jobs:
       repository: ${{ steps.release.outputs.repository }}
       installer: ${{ steps.release.outputs.installer }}
       blockmap: ${{ steps.release.outputs.blockmap }}
+      font_source: ${{ steps.release.outputs.font_source }}
+      font_source_url: ${{ steps.release.outputs.font_source_url }}
       product_executable: ${{ steps.release.outputs.product_executable }}
       signing: ${{ steps.release.outputs.signing }}
     steps:
@@ -132,7 +134,7 @@ jobs:
         id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: unsigned-windows-${{ needs.validate.outputs.commit }}
+          name: windows-build-${{ needs.validate.outputs.commit }}
           path: |
             release/${{ needs.validate.outputs.installer }}
             release/${{ needs.validate.outputs.blockmap }}
@@ -158,6 +160,7 @@ jobs:
       npm_config_fund: 'false'
     outputs:
       artifact_digest: ${{ steps.upload.outputs.artifact-digest }}
+      checksums_sha256: ${{ steps.assets.outputs.checksums_sha256 }}
     steps:
       - name: Check out validated source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -187,7 +190,7 @@ jobs:
       - name: Download build
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: unsigned-windows-${{ needs.validate.outputs.commit }}
+          name: windows-build-${{ needs.validate.outputs.commit }}
           path: release
 
       - name: Verify Authenticode identities and timestamps
@@ -203,17 +206,29 @@ jobs:
             -ApplicationPath (Join-Path 'release/win-unpacked' $env:PRODUCT_EXECUTABLE) `
             -OutputPath (Join-Path $env:RUNNER_TEMP 'verified-signatures.json')
 
+      # 설치 파일에 든 GPL 글꼴의 소스를 같은 릴리스에서 준다. 받지 못하거나 검토한 해시와 다르면 여기서 멈춘다.
+      - name: Download Liberation font source
+        shell: bash
+        env:
+          FONT_SOURCE_NAME: ${{ needs.validate.outputs.font_source }}
+          FONT_SOURCE_URL: ${{ needs.validate.outputs.font_source_url }}
+        run: >-
+          curl --fail --silent --show-error --location --proto '=https' --retry 3
+          --output "$RUNNER_TEMP/$FONT_SOURCE_NAME" "$FONT_SOURCE_URL"
+
       - name: Prepare deterministic release assets
         shell: pwsh
         env:
           SIGNING_POLICY: ${{ needs.validate.outputs.signing }}
+          FONT_SOURCE_NAME: ${{ needs.validate.outputs.font_source }}
         run: |
           $vargs = @(
             'prepare',
             '--release-dir', 'release',
             '--assets-dir', 'release-assets',
             '--tag', '${{ needs.validate.outputs.tag }}',
-            '--sha', '${{ needs.validate.outputs.commit }}'
+            '--sha', '${{ needs.validate.outputs.commit }}',
+            '--font-source', (Join-Path $env:RUNNER_TEMP $env:FONT_SOURCE_NAME)
           )
           if ($env:SIGNING_POLICY -eq 'true') {
             $vargs += @('--signature-report', (Join-Path $env:RUNNER_TEMP 'verified-signatures.json'))
@@ -224,6 +239,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Release asset preparation failed' }
 
       - name: Reverify exact release asset set
+        id: assets
         shell: pwsh
         run: >-
           node scripts/verify-release-artifacts.mjs verify
@@ -239,6 +255,7 @@ jobs:
           path: |
             release-assets/${{ needs.validate.outputs.installer }}
             release-assets/${{ needs.validate.outputs.blockmap }}
+            release-assets/${{ needs.validate.outputs.font_source }}
             release-assets/latest.yml
             release-assets/SHA256SUMS
             release-assets/release-manifest.json
@@ -264,6 +281,55 @@ jobs:
           name: release-assets-${{ needs.validate.outputs.commit }}
           path: release-assets
 
+      - name: Verify downloaded assets are the independently verified set
+        shell: bash
+        env:
+          CHECKSUMS_SHA256: ${{ needs.verify.outputs.checksums_sha256 }}
+          INSTALLER_NAME: ${{ needs.validate.outputs.installer }}
+          BLOCKMAP_NAME: ${{ needs.validate.outputs.blockmap }}
+          FONT_SOURCE_NAME: ${{ needs.validate.outputs.font_source }}
+        run: |
+          set -euo pipefail
+          covered=(
+            "$INSTALLER_NAME"
+            "$BLOCKMAP_NAME"
+            "$FONT_SOURCE_NAME"
+            'latest.yml'
+            'release-manifest.json'
+          )
+          expected=("${covered[@]}" 'SHA256SUMS')
+          shopt -s nullglob dotglob
+          actual=(release-assets/*)
+          test "${#actual[@]}" -eq "${#expected[@]}"
+          for name in "${expected[@]}"; do
+            test -f "release-assets/$name"
+            test ! -L "release-assets/$name"
+          done
+
+          cd release-assets
+          # 체크섬 파일 자체가 verify 작업에서 검증한 것과 같아야 한다.
+          if ! [[ "$CHECKSUMS_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
+            echo 'The verify job did not provide the SHA-256 of SHA256SUMS.' >&2
+            exit 1
+          fi
+          printf '%s  SHA256SUMS\n' "$CHECKSUMS_SHA256" | sha256sum --check --strict -
+
+          # sha256sum 은 빠진 행을 알려 주지 않으므로, 다섯 파일이 정확히 한 번씩 있는지 먼저 본다.
+          pattern='^[0-9a-f]{64}  ([^ ]+)$'
+          listed=()
+          while IFS= read -r line || test -n "$line"; do
+            if ! [[ "$line" =~ $pattern ]]; then
+              echo 'SHA256SUMS contains a malformed line.' >&2
+              exit 1
+            fi
+            listed+=("${BASH_REMATCH[1]}")
+          done < SHA256SUMS
+          if test "$(printf '%s\n' "${listed[@]}" | LC_ALL=C sort)" != "$(printf '%s\n' "${covered[@]}" | LC_ALL=C sort)"; then
+            echo 'SHA256SUMS must list each expected asset exactly once.' >&2
+            exit 1
+          fi
+          sha256sum --check --strict SHA256SUMS
+
       - name: Attest exact verified assets
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
@@ -277,6 +343,10 @@ jobs:
       - attest
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # 태그가 달라도 게시는 저장소 전체에서 한 번에 하나만 한다. 최신 버전 비교와 게시 사이에 다른 게시가 끼지 못한다.
+    concurrency:
+      group: release-publish
+      cancel-in-progress: false
     environment:
       name: production-release
     permissions:
@@ -288,21 +358,24 @@ jobs:
           name: release-assets-${{ needs.validate.outputs.commit }}
           path: release-assets
 
-      - name: Verify explicit local allowlist and checksums
+      - name: Verify downloaded assets are the independently verified set
         shell: bash
         env:
+          CHECKSUMS_SHA256: ${{ needs.verify.outputs.checksums_sha256 }}
           INSTALLER_NAME: ${{ needs.validate.outputs.installer }}
           BLOCKMAP_NAME: ${{ needs.validate.outputs.blockmap }}
+          FONT_SOURCE_NAME: ${{ needs.validate.outputs.font_source }}
         run: |
           set -euo pipefail
-          expected=(
+          covered=(
             "$INSTALLER_NAME"
             "$BLOCKMAP_NAME"
+            "$FONT_SOURCE_NAME"
             'latest.yml'
-            'SHA256SUMS'
             'release-manifest.json'
           )
-          shopt -s nullglob
+          expected=("${covered[@]}" 'SHA256SUMS')
+          shopt -s nullglob dotglob
           actual=(release-assets/*)
           test "${#actual[@]}" -eq "${#expected[@]}"
           for name in "${expected[@]}"; do
@@ -310,9 +383,42 @@ jobs:
             test ! -L "release-assets/$name"
           done
 
-      - name: Verify local checksum file
-        working-directory: release-assets
-        run: sha256sum --check SHA256SUMS
+          cd release-assets
+          # 체크섬 파일 자체가 verify 작업에서 검증한 것과 같아야 한다.
+          if ! [[ "$CHECKSUMS_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
+            echo 'The verify job did not provide the SHA-256 of SHA256SUMS.' >&2
+            exit 1
+          fi
+          printf '%s  SHA256SUMS\n' "$CHECKSUMS_SHA256" | sha256sum --check --strict -
+
+          # sha256sum 은 빠진 행을 알려 주지 않으므로, 다섯 파일이 정확히 한 번씩 있는지 먼저 본다.
+          pattern='^[0-9a-f]{64}  ([^ ]+)$'
+          listed=()
+          while IFS= read -r line || test -n "$line"; do
+            if ! [[ "$line" =~ $pattern ]]; then
+              echo 'SHA256SUMS contains a malformed line.' >&2
+              exit 1
+            fi
+            listed+=("${BASH_REMATCH[1]}")
+          done < SHA256SUMS
+          if test "$(printf '%s\n' "${listed[@]}" | LC_ALL=C sort)" != "$(printf '%s\n' "${covered[@]}" | LC_ALL=C sort)"; then
+            echo 'SHA256SUMS must list each expected asset exactly once.' >&2
+            exit 1
+          fi
+          sha256sum --check --strict SHA256SUMS
+
+      - name: Verify manifest provenance matches the release tag
+        shell: bash
+        env:
+          REPOSITORY: ${{ needs.validate.outputs.repository }}
+          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
+          RELEASE_COMMIT: ${{ needs.validate.outputs.commit }}
+        run: |
+          set -euo pipefail
+          manifest='release-assets/release-manifest.json'
+          test "$(jq -er '.source.repository' "$manifest")" = "$REPOSITORY"
+          test "$(jq -er '.source.tag' "$manifest")" = "$RELEASE_TAG"
+          test "$(jq -er '.source.commit' "$manifest")" = "$RELEASE_COMMIT"
 
       - name: Create draft, verify uploaded bytes, and publish
         shell: bash
@@ -323,11 +429,13 @@ jobs:
           RELEASE_COMMIT: ${{ needs.validate.outputs.commit }}
           INSTALLER_NAME: ${{ needs.validate.outputs.installer }}
           BLOCKMAP_NAME: ${{ needs.validate.outputs.blockmap }}
+          FONT_SOURCE_NAME: ${{ needs.validate.outputs.font_source }}
         run: |
           set -euo pipefail
           assets=(
             "$INSTALLER_NAME"
             "$BLOCKMAP_NAME"
+            "$FONT_SOURCE_NAME"
             'latest.yml'
             'SHA256SUMS'
             'release-manifest.json'
@@ -356,79 +464,130 @@ jobs:
             fi
           }
 
+          # 승인 순서가 뒤집혀 더 높은 버전이 먼저 공개됐으면, 이 후보를 latest 로 지정하지 않는다.
+          verify_newest_version() {
+            local published
+            if ! [[ "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+              echo "Release tag is not a stable version: $RELEASE_TAG" >&2
+              exit 1
+            fi
+            published="$(gh api --paginate "repos/$REPOSITORY/releases?per_page=100" | jq -rs --arg tag "$RELEASE_TAG" '
+              def version: ltrimstr("v") | split(".") | map(tonumber);
+              [add[]? | select(.draft == false and .prerelease == false) | .tag_name
+                | select(test("^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"))
+                | select(version >= ($tag | version))] | max_by(version) // empty
+            ')"
+            if test -n "$published"; then
+              echo "$published is already published; refusing to make $RELEASE_TAG the latest release." >&2
+              exit 1
+            fi
+          }
+
           verify_remote_tag
-          # /releases/tags/{tag} 는 draft를 반환하지 않으므로 목록 조회로 검사한다.
-          existing="$(gh api "repos/$REPOSITORY/releases?per_page=50" --jq "[.[] | select(.tag_name == \"$RELEASE_TAG\")] | length")"
-          if test "$existing" -ne 0; then
+          verify_newest_version
+          # /releases/tags/{tag} 는 draft를 반환하지 않으므로 전체 목록을 끝까지 조회한다.
+          existing="$(gh api --paginate "repos/$REPOSITORY/releases?per_page=100" --jq '.[].tag_name')"
+          if grep --quiet --fixed-strings --line-regexp -- "$RELEASE_TAG" <<<"$existing"; then
             echo "A release already exists for $RELEASE_TAG; refusing to mutate it." >&2
             exit 1
           fi
 
-          gh release create "$RELEASE_TAG" \
-            "release-assets/$INSTALLER_NAME#Windows x64 NSIS installer" \
-            "release-assets/$BLOCKMAP_NAME#Updater blockmap" \
-            'release-assets/latest.yml#Stable update metadata' \
-            'release-assets/SHA256SUMS#SHA-256 checksums' \
-            'release-assets/release-manifest.json#Deterministic release manifest' \
-            --repo "$REPOSITORY" \
-            --target "$RELEASE_COMMIT" \
-            --verify-tag \
-            --draft \
-            --title "$RELEASE_TAG" \
-            --notes "Windows x64 NSIS release for commit $RELEASE_COMMIT."
+          # 공홈의 releases/latest/download 고정 파일명 링크용 자산. 버전명 설치 파일과 같은 바이트다.
+          # 게시한 뒤에 올리면 그 사이 링크가 끊기므로 다른 자산과 함께 draft 에 올린다.
+          fixed='ssgkimchi-hangeul-viewer-setup.exe'
+          cp "release-assets/$INSTALLER_NAME" "release-assets/$fixed"
+          assets+=("$fixed")
+          installer_sha256="$(sha256sum "release-assets/$INSTALLER_NAME" | cut -d' ' -f1)"
+          notes="$(printf '%s\n' \
+            "Windows x64 NSIS release for commit $RELEASE_COMMIT." \
+            '' \
+            "\`$fixed\` 는 \`$INSTALLER_NAME\` 와 같은 파일입니다." \
+            "SHA-256: \`$installer_sha256\`" \
+            '' \
+            "\`$FONT_SOURCE_NAME\` 는 설치 파일에 들어 있는 Liberation Sans 글꼴의 소스입니다.")"
 
-          # 방금 만든 draft는 tags 엔드포인트가 반환하지 않으므로 목록에서 찾는다.
-          release_json="$(gh api "repos/$REPOSITORY/releases?per_page=50" --jq "[.[] | select(.tag_name == \"$RELEASE_TAG\")] | .[0]")"
+          # 만든 draft 의 id 를 그 응답에서 바로 받아, 이후 모든 조회·업로드·게시를 이 id 로만 한다.
+          release_json="$(jq -n \
+            --arg tag "$RELEASE_TAG" --arg commit "$RELEASE_COMMIT" --arg body "$notes" \
+            '{tag_name: $tag, target_commitish: $commit, name: $tag, body: $body, draft: true, prerelease: false}' \
+            | gh api --method POST "repos/$REPOSITORY/releases" --input -)"
           release_id="$(jq -er '.id' <<<"$release_json")"
-          test "$(jq -er '.draft' <<<"$release_json")" = 'true'
-          test "$(jq -er '.prerelease' <<<"$release_json")" = 'false'
-
-          asset_json="$(gh api "repos/$REPOSITORY/releases/$release_id/assets?per_page=100")"
-          for attempt in {1..10}; do
-            missing_digests="$(jq '[.[] | select(.digest == null or (.digest | startswith("sha256:") | not))] | length' <<<"$asset_json")"
-            if test "$missing_digests" -eq 0; then
-              break
-            fi
-            if test "$attempt" -eq 10; then
-              echo 'GitHub did not report SHA-256 digests for every draft asset.' >&2
-              exit 1
-            fi
-            sleep 3
-            asset_json="$(gh api "repos/$REPOSITORY/releases/$release_id/assets?per_page=100")"
-          done
-          actual_names="$(jq -r '.[].name' <<<"$asset_json" | LC_ALL=C sort)"
-          expected_names="$(printf '%s\n' "${assets[@]}" | LC_ALL=C sort)"
-          test "$actual_names" = "$expected_names"
 
           for name in "${assets[@]}"; do
-            local_path="release-assets/$name"
-            local_size="$(stat --format='%s' "$local_path")"
-            local_digest="sha256:$(sha256sum "$local_path" | cut -d' ' -f1)"
-            matches="$(jq --arg name "$name" '[.[] | select(.name == $name)] | length' <<<"$asset_json")"
-            test "$matches" -eq 1
-            remote_size="$(jq -r --arg name "$name" '.[] | select(.name == $name) | .size' <<<"$asset_json")"
-            remote_digest="$(jq -r --arg name "$name" '.[] | select(.name == $name) | .digest' <<<"$asset_json")"
-            test "$remote_size" = "$local_size"
-            test "$remote_digest" = "$local_digest"
+            # 이름은 release-policy.json 이 정한 ASCII 파일명이라 URL 에 그대로 쓸 수 있다.
+            curl --fail --silent --show-error --output /dev/null \
+              --request POST \
+              --header @<(printf 'Authorization: Bearer %s\n' "$GH_TOKEN") \
+              --header 'Accept: application/vnd.github+json' \
+              --header 'Content-Type: application/octet-stream' \
+              --data-binary "@release-assets/$name" \
+              "https://uploads.github.com/repos/$REPOSITORY/releases/$release_id/assets?name=$name"
           done
 
+          # release id 하나의 메타데이터와 자산 일곱 개의 이름·크기·해시를 로컬 원본과 대조한다.
+          verify_release() {
+            local expected_draft="$1" release asset_json attempt pending name local_path
+            release="$(gh api "repos/$REPOSITORY/releases/$release_id")"
+            jq -e \
+              --argjson draft "$expected_draft" \
+              --arg tag "$RELEASE_TAG" --arg commit "$RELEASE_COMMIT" --arg body "$notes" '
+                .draft == $draft and .prerelease == false and .tag_name == $tag and
+                .target_commitish == $commit and .name == $tag and
+                ((.body // "") | gsub("\r"; "")) == $body
+              ' <<<"$release" >/dev/null || {
+              echo 'Release metadata does not match the validated release.' >&2
+              return 1
+            }
+
+            for attempt in {1..10}; do
+              asset_json="$(gh api --paginate "repos/$REPOSITORY/releases/$release_id/assets?per_page=100" | jq -s 'add')"
+              pending="$(jq '[.[] | select(.state != "uploaded" or ((.digest // "") | startswith("sha256:") | not))] | length' <<<"$asset_json")"
+              if test "$pending" -eq 0; then
+                break
+              fi
+              if test "$attempt" -eq 10; then
+                echo 'GitHub did not report SHA-256 digests for every release asset.' >&2
+                return 1
+              fi
+              sleep 3
+            done
+
+            local expected_list actual_list
+            expected_list="$(for name in "${assets[@]}"; do
+              local_path="release-assets/$name"
+              printf '%s %s sha256:%s\n' "$name" \
+                "$(stat --format='%s' "$local_path")" "$(sha256sum "$local_path" | cut -d' ' -f1)"
+            done | LC_ALL=C sort)"
+            actual_list="$(jq -r '.[] | "\(.name) \(.size) \(.digest)"' <<<"$asset_json" | LC_ALL=C sort)"
+            if test "$actual_list" != "$expected_list"; then
+              echo 'Release assets do not match the verified local files.' >&2
+              diff <(printf '%s\n' "$expected_list") <(printf '%s\n' "$actual_list") >&2 || true
+              return 1
+            fi
+            verified_assets="$asset_json"
+          }
+
+          verify_release true
+
+          # GitHub 가 알려 준 해시만 믿지 않고 자산 id 로 내려받아 바이트를 비교한다.
           remote_dir="$RUNNER_TEMP/remote-release-assets"
           mkdir -p "$remote_dir"
           for name in "${assets[@]}"; do
-            gh release download "$RELEASE_TAG" --repo "$REPOSITORY" --dir "$remote_dir" --pattern "$name"
+            asset_id="$(jq -er --arg name "$name" '.[] | select(.name == $name) | .id' <<<"$verified_assets")"
+            gh api "repos/$REPOSITORY/releases/assets/$asset_id" \
+              --header 'Accept: application/octet-stream' > "$remote_dir/$name"
             cmp --silent "release-assets/$name" "$remote_dir/$name"
           done
-          (cd "$remote_dir" && sha256sum --check SHA256SUMS)
+          (cd "$remote_dir" && sha256sum --check --strict SHA256SUMS)
 
+          # 게시 직전: 태그, 메타데이터, 자산 일곱 개와 공개된 최신 버전을 다시 대조한다(승인 대기·전송 사이의 변경 검출).
           verify_remote_tag
-          published="$(gh api --method PATCH "repos/$REPOSITORY/releases/$release_id" \
+          verify_release true
+          verify_newest_version
+          gh api --method PATCH "repos/$REPOSITORY/releases/$release_id" \
             -F draft=false \
             -F prerelease=false \
-            -f make_latest=true)"
-          test "$(jq -er '.draft' <<<"$published")" = 'false'
-          test "$(jq -er '.prerelease' <<<"$published")" = 'false'
+            -f make_latest=true >/dev/null
 
-          # 공홈의 releases/latest/download 고정 파일명 링크용 추가 자산.
-          fixed='ssgkimchi-hangeul-viewer-setup.exe'
-          cp "release-assets/$INSTALLER_NAME" "$fixed"
-          gh release upload "$RELEASE_TAG" "$fixed" --repo "$REPOSITORY" --clobber
+          # 게시하는 순간의 변경까지 확인한다. 실패하면 이 작업이 빨갛게 끝나 운영자가 바로 내릴 수 있다.
+          verify_release false

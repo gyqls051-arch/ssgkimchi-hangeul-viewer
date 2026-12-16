@@ -1,31 +1,37 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { ViewerProps } from '../types'
 import { useHwpDocument } from './useHwpDocument'
 import HwpPage from './HwpPage'
+import { DocError, DocLoading, parseProblem } from '../../shell/DocStatus'
+import { fitWidthScale } from '../../lib/fitWidth'
+import { useFitWidth } from '../../lib/useFitWidth'
+import DocBar from '../../shell/DocBar'
+import Icon from '../../shell/Icon'
+import { useCtrlWheelZoom } from '../../lib/useCtrlWheelZoom'
+import { useDocumentZoomCommands } from '../../lib/documentZoom'
+import { usePagePosition } from '../../lib/usePagePosition'
+import { useSavedView } from '../../lib/useSavedView'
 import './hwp.css'
 
 const MIN_SCALE = 0.25
 const MAX_SCALE = 5
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
 
-interface Size {
-  w: number
-  h: number
-}
-
 function preferredScrollBehavior(): ScrollBehavior {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
 }
 
 export default function HwpViewer({ doc: input }: ViewerProps) {
-  const { doc, pageCount, sourceFormat, loading, error } = useHwpDocument(input.bytes)
+  const { doc, pageCount, pageSizes, sourceFormat, loading, error } = useHwpDocument(input.bytes)
+  const base = pageSizes[0] ?? null // 너비맞춤의 기준은 첫 쪽
 
   const scrollRef = useRef<HTMLDivElement>(null)
-  const [scale, setScale] = useState(1)
-  const [fitWidth, setFitWidth] = useState(true)
+  const [scale, setScale] = useState(input.view && !input.view.fitWidth ? input.view.scale : 1)
+  const { fitWidth, fitWidthRef, setFitWidth, disableFitWidth } = useFitWidth(input.view?.fitWidth ?? true)
   const [currentPage, setCurrentPage] = useState(0) // 0-based
-  const [base, setBase] = useState<Size | null>(null)
   const [pageInput, setPageInput] = useState<string | null>(null)
+  const skipPageJumpOnBlurRef = useRef(false)
 
   // 페이지 엘리먼트 등록 (이동 스크롤용)
   const pageEls = useRef<Map<number, HTMLDivElement>>(new Map())
@@ -34,33 +40,30 @@ export default function HwpViewer({ doc: input }: ViewerProps) {
     else pageEls.current.delete(i)
   }, [])
 
-  const jumpToPage = useCallback((i: number) => {
-    pageEls.current
-      .get(i)
-      ?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'start' })
-  }, [])
-
-  const onMeasured = useCallback((size: Size) => {
-    setBase((prev) => prev ?? size)
-  }, [])
+  const pageElement = useCallback((page: number) => pageEls.current.get(page - 1), [])
+  const position = usePagePosition(scrollRef, pageElement, pageCount)
+  const { keepPosition } = position
+  const jumpToPage = (i: number): void => position.jumpToPage(i + 1, preferredScrollBehavior())
 
   // fit-width: 컨테이너 너비에 맞춰 scale 자동 조정
   const computeFitScale = useCallback((): number => {
     const el = scrollRef.current
     if (!base || !el) return 1
-    return clamp((el.clientWidth - 48) / base.w, MIN_SCALE, MAX_SCALE)
+    return fitWidthScale(el.clientWidth, base.w, MIN_SCALE, MAX_SCALE)
   }, [base])
 
   useEffect(() => {
     if (!fitWidth) return
     const el = scrollRef.current
     if (!el) return
-    const apply = (): void => setScale(computeFitScale())
-    apply()
-    const ro = new ResizeObserver(apply)
+    // observe 하면 곧바로 한 번 불린다. 배율이 바뀌어도 보던 쪽은 지킨다.
+    const ro = new ResizeObserver(() => {
+      if (!fitWidthRef.current) return
+      keepPosition(() => setScale(computeFitScale()))
+    })
     ro.observe(el)
     return () => ro.disconnect()
-  }, [fitWidth, computeFitScale])
+  }, [fitWidth, fitWidthRef, computeFitScale, keepPosition])
 
   // 현재 페이지 추적 (가장 많이 보이는 페이지)
   const ratios = useRef<Map<number, number>>(new Map())
@@ -89,56 +92,59 @@ export default function HwpViewer({ doc: input }: ViewerProps) {
     []
   )
 
-  // Ctrl+휠 줌
-  useEffect(() => {
-    const el = scrollRef.current
-    if (!el) return
-    const onWheel = (e: WheelEvent): void => {
-      if (!e.ctrlKey) return
-      e.preventDefault()
-      setFitWidth(false)
-      setScale((s) => clamp(s * (e.deltaY < 0 ? 1.1 : 1 / 1.1), MIN_SCALE, MAX_SCALE))
-    }
-    el.addEventListener('wheel', onWheel, { passive: false })
-    return () => el.removeEventListener('wheel', onWheel)
-  }, [])
+  // 쪽 높이가 한꺼번에 바뀌면 브라우저가 보던 자리를 지켜 주지 못하므로, 바꾸기 전 자리로 직접 맞춘다.
+  const zoomBy = useCallback(
+    (factor: number) =>
+      keepPosition(() => {
+        disableFitWidth()
+        setScale((s) => clamp(s * factor, MIN_SCALE, MAX_SCALE))
+      }),
+    [disableFitWidth, keepPosition]
+  )
+  useCtrlWheelZoom(scrollRef, !loading && !error && doc !== null, zoomBy)
+  const zoomIn = useCallback(() => zoomBy(1.2), [zoomBy])
+  const zoomOut = useCallback(() => zoomBy(1 / 1.2), [zoomBy])
+  const resetZoom = useCallback(
+    () =>
+      keepPosition(() => {
+        disableFitWidth()
+        setScale(1)
+      }),
+    [disableFitWidth, keepPosition]
+  )
+  useDocumentZoomCommands(!loading && !error && doc !== null, { zoomIn, zoomOut, resetZoom })
 
-  const zoomBy = useCallback((factor: number) => {
-    setFitWidth(false)
-    setScale((s) => clamp(s * factor, MIN_SCALE, MAX_SCALE))
-  }, [])
+  useSavedView({ doc: input, scrollRef, pageElement, pageCount, ready: base !== null, scale, fitWidth })
 
   const pages = useMemo(() => Array.from({ length: pageCount }, (_, i) => i), [pageCount])
 
+  const nameBar = <DocBar name={input.name} ext={input.ext} format="한글" />
   if (loading) {
     return (
-      <div className="hwp-status" role="status" aria-live="polite" aria-atomic="true">
-        한글 문서 불러오는 중…
-      </div>
+      <>
+        {nameBar}
+        <DocLoading text="한글 문서를 불러오는 중…" />
+      </>
     )
   }
   if (error || !doc) {
     return (
-      <div
-        className="hwp-status hwp-status--error"
-        role="alert"
-        aria-live="assertive"
-        aria-atomic="true"
-      >
-        <div className="hwp-status__icon" aria-hidden>
-          ⚠️
-        </div>
-        <div>{error ?? '한글 문서를 열 수 없습니다.'}</div>
-      </div>
+      <>
+        {nameBar}
+        <DocError className="hwp-status--error" problem={error ?? parseProblem('한글', null)} />
+      </>
     )
   }
 
   return (
     <div className="hwp">
-      <div className="hwp-toolbar" role="toolbar" aria-label="한글 문서 보기 도구">
-        <span className="badge">{(sourceFormat || 'hwp').toUpperCase()}</span>
-
-        <div className="hwp-toolbar__group" role="group" aria-label="페이지 이동">
+      <DocBar
+        name={input.name}
+        ext={input.ext}
+        format={(sourceFormat || 'hwp').toUpperCase()}
+        toolsLabel="한글 문서 보기 도구"
+      >
+        <div className="docbar__group" role="group" aria-label="페이지 이동">
           <button
             type="button"
             className="iconbtn"
@@ -147,10 +153,10 @@ export default function HwpViewer({ doc: input }: ViewerProps) {
             disabled={currentPage <= 0}
             onClick={() => jumpToPage(Math.max(0, currentPage - 1))}
           >
-            ‹
+            <Icon name="previous" />
           </button>
           <input
-            className="hwp-pageinput"
+            className="hwp-pageinput docbar__page"
             type="number"
             min={1}
             max={pageCount}
@@ -159,19 +165,27 @@ export default function HwpViewer({ doc: input }: ViewerProps) {
             onFocus={() => setPageInput(String(currentPage + 1))}
             onChange={(e) => setPageInput(e.target.value)}
             onBlur={() => {
-              if (pageInput !== null) jumpToPage(clamp(Number(pageInput) || 1, 1, pageCount) - 1)
+              const skipJump = skipPageJumpOnBlurRef.current
+              skipPageJumpOnBlurRef.current = false
+              if (!skipJump && pageInput !== null) jumpToPage(clamp(Number(pageInput) || 1, 1, pageCount) - 1)
               setPageInput(null)
             }}
             onKeyDown={(e) => {
+              if (e.key === 'F10' && !e.shiftKey && !document.querySelector('dialog[open]')) {
+                // 메뉴가 입력칸의 초점을 가져가도 F10 은 쪽 이동 확정이 아니다.
+                skipPageJumpOnBlurRef.current = true
+                return
+              }
               if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
               else if (e.key === 'Escape') {
-                setPageInput(null)
+                // 먼저 비워야 바로 이어지는 blur 가 취소한 번호로 이동하지 않는다.
+                flushSync(() => setPageInput(null))
                 ;(e.target as HTMLInputElement).blur()
               }
             }}
           />
-          <span className="hwp-toolbar__total" aria-hidden="true">
-            / {pageCount}
+          <span className="hwp-toolbar__total docbar__total" aria-hidden="true">
+            / {pageCount} 쪽
           </span>
           <button
             type="button"
@@ -181,11 +195,11 @@ export default function HwpViewer({ doc: input }: ViewerProps) {
             disabled={currentPage >= pageCount - 1}
             onClick={() => jumpToPage(Math.min(pageCount - 1, currentPage + 1))}
           >
-            ›
+            <Icon name="next" />
           </button>
         </div>
 
-        <div className="hwp-toolbar__group" role="group" aria-label="확대 및 맞춤">
+        <div className="docbar__group" role="group" aria-label="확대 및 맞춤">
           <button
             type="button"
             className="iconbtn"
@@ -194,9 +208,9 @@ export default function HwpViewer({ doc: input }: ViewerProps) {
             disabled={scale <= MIN_SCALE + 0.001}
             onClick={() => zoomBy(1 / 1.2)}
           >
-            −
+            <Icon name="minus" />
           </button>
-          <span className="hwp-zoom" aria-label={`확대 배율 ${Math.round(scale * 100)}%`}>
+          <span className="hwp-zoom docbar__zoom" aria-label={`확대 배율 ${Math.round(scale * 100)}%`}>
             {Math.round(scale * 100)}%
           </span>
           <button
@@ -207,23 +221,24 @@ export default function HwpViewer({ doc: input }: ViewerProps) {
             disabled={scale >= MAX_SCALE - 0.001}
             onClick={() => zoomBy(1.2)}
           >
-            ＋
+            <Icon name="plus" />
           </button>
           <button
             type="button"
             className={`textbtn${fitWidth ? ' textbtn--active' : ''}`}
             title="너비 맞춤"
             aria-pressed={fitWidth}
-            onClick={() => setFitWidth((value) => !value)}
+            onClick={() => setFitWidth(!fitWidth)}
           >
-            너비맞춤
+            너비 맞춤
           </button>
         </div>
-      </div>
+      </DocBar>
 
       <div
         className="hwp-scroll"
         ref={scrollRef}
+        {...position.scrollerProps}
         role="region"
         aria-label="한글 문서 페이지"
         tabIndex={0}
@@ -235,10 +250,9 @@ export default function HwpViewer({ doc: input }: ViewerProps) {
               doc={doc}
               pageIndex={i}
               scale={scale}
-              base={base}
+              size={pageSizes[i]}
               onVisible={handleVisible}
               registerEl={registerEl}
-              onMeasured={onMeasured}
             />
           ))}
         </div>

@@ -25,14 +25,12 @@ function selectorsFor(ext) {
       return ['.docx-host .docx-wrapper', '.docx-status--error']
     case '.xlsx':
       return ['.xlsx-host table', '.xlsx-status--error']
-    case '.pptx':
-      return ['.pptx-host > *', '.pptx-overlay--error']
     default:
       return [null, null]
   }
 }
 
-const files = readdirSync(dir).filter((f) => /\.(pdf|hwp|hwpx|docx|xlsx|pptx)$/i.test(f))
+const files = readdirSync(dir).filter((f) => /\.(pdf|hwp|hwpx|docx|xlsx)$/i.test(f))
 let rendered = 0
 let errored = 0
 let stuck = 0
