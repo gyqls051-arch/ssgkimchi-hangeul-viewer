@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   OoxmlDecodedImageLimitError,
   OoxmlError,
@@ -7,6 +7,7 @@ import {
 } from '@silurus/ooxml/pptx'
 import { parseProblem, technicalDetail, type DocProblem } from '../../shell/DocStatus'
 import { createLogger } from '../../lib/logger'
+import { createPptxWorkerSession, type PptxWorkerSession } from './workerTracker'
 
 const log = createLogger('pptx')
 
@@ -14,7 +15,7 @@ const log = createLogger('pptx')
 const EMU_PER_PX = 9525
 const DEFAULT_SLIDE_SIZE = { w: 960, h: 540 }
 /** 파서 워커가 비정상 파일에서 멈출 때 앱이 영구 대기하지 않도록 하는 상한 */
-const LOAD_TIMEOUT_MS = 30_000
+export const DEFAULT_PPTX_LOAD_TIMEOUT_MS = 30_000
 
 export interface SlideSize {
   w: number
@@ -27,6 +28,8 @@ export interface PptxState {
   slideSize: SlideSize | null
   loading: boolean
   error: DocProblem | null
+  /** 렌더러 워커가 멈췄을 때 워커를 즉시 강제 종료하고 오류 화면으로 전환한다. */
+  abortOnRenderTimeout: (slideIndex: number) => void
 }
 
 function slideSizeOf(presentation: PptxPresentation): SlideSize {
@@ -83,7 +86,16 @@ export function describePptxError(error: unknown): DocProblem {
   }
 
   const code = (error as { code?: unknown } | null)?.code
-  if (code === 'pptx-load-timeout') {
+  const message = error instanceof Error ? error.message : String(error ?? '')
+  if (code === 'pptx-render-timeout') {
+    return {
+      title: 'PowerPoint 슬라이드를 그리는 시간이 너무 오래 걸렸습니다',
+      cause: '슬라이드 안의 도형이나 그림이 지나치게 복잡해 렌더링이 멈춰 작업을 중단했습니다.',
+      fix: '앱은 정상 동작합니다. 다른 문서를 열거나 PowerPoint에서 그림을 압축해 다시 저장해 보세요.',
+      detail: technicalDetail(error)
+    }
+  }
+  if (code === 'pptx-load-timeout' || /timed?\s*out/iu.test(message)) {
     return {
       title: 'PowerPoint 문서를 여는 시간이 너무 오래 걸렸습니다',
       cause: '슬라이드가 지나치게 복잡하거나 손상되어 문서 처리가 멈췄습니다.',
@@ -103,38 +115,88 @@ export function describePptxError(error: unknown): DocProblem {
   return parseProblem('PowerPoint', error)
 }
 
-export function usePptxDocument(bytes: ArrayBuffer): PptxState {
-  const [state, setState] = useState<PptxState>({
+export function usePptxDocument(
+  bytes: ArrayBuffer,
+  loadTimeoutMs: number = DEFAULT_PPTX_LOAD_TIMEOUT_MS
+): PptxState {
+  const [state, setState] = useState<Omit<PptxState, 'abortOnRenderTimeout'>>({
     doc: null,
     slideCount: 0,
     slideSize: null,
     loading: true,
     error: null
   })
+  const activeDocRef = useRef<PptxPresentation | null>(null)
+  const activeSessionRef = useRef<PptxWorkerSession | null>(null)
+
+  const abortOnRenderTimeout = useCallback((slideIndex: number) => {
+    const doc = activeDocRef.current
+    activeDocRef.current = null
+    try {
+      doc?.destroy()
+    } catch {
+      /* 이미 해제됨 */
+    }
+    activeSessionRef.current?.terminateAll()
+    activeSessionRef.current?.release()
+    activeSessionRef.current = null
+
+    const err = new Error(`${slideIndex + 1}번 슬라이드 렌더링 시간 초과로 워커를 종료했습니다.`) as Error & {
+      code?: string
+    }
+    err.code = 'pptx-render-timeout'
+    log.error('PPTX 슬라이드 렌더 시간 초과 — 워커 강제 종료', err)
+    setState({
+      doc: null,
+      slideCount: 0,
+      slideSize: null,
+      loading: false,
+      error: describePptxError(err)
+    })
+  }, [])
 
   useEffect(() => {
     let cancelled = false
-    let loaded: PptxPresentation | null = null
     let timer: number | undefined
+    const session = createPptxWorkerSession()
+    activeSessionRef.current = session
+    activeDocRef.current = null
+
+    const killAll = (): void => {
+      const current = activeDocRef.current
+      activeDocRef.current = null
+      try {
+        current?.destroy()
+      } catch {
+        /* 이미 해제됨 */
+      }
+      session.terminateAll()
+      session.release()
+      if (activeSessionRef.current === session) activeSessionRef.current = null
+    }
 
     setState({ doc: null, slideCount: 0, slideSize: null, loading: true, error: null })
 
     // ArrayBuffer 가 워커 전송으로 detach 되므로 복사본을 넘긴다.
     // 외부 글꼴 요청(googleFonts 등)은 넘기지 않아 네트워크 요청 0건을 유지한다.
+    // workerTimeoutMs 를 함께 지정해 라이브러리 내부 워커도 시간 초과 시 스스로 정리되게 한다.
     const loadPromise = PptxPresentation.load(bytes.slice(0), {
       mode: 'worker',
       cjkFallback: 'kr',
-      regionalFormat: 'ko-KR'
+      regionalFormat: 'ko-KR',
+      workerTimeoutMs: loadTimeoutMs
     })
 
     const timeoutPromise = new Promise<never>((_resolve, reject) => {
       timer = window.setTimeout(() => {
-        const timeoutErr = new Error('PowerPoint 문서 파싱 시간 초과(30초)') as Error & {
-          code?: string
-        }
+        // 완료 여부와 무관하게 멈춘 워커를 즉시 강제 종료한다.
+        killAll()
+        const timeoutErr = new Error(
+          `PowerPoint 문서 파싱 시간 초과(${Math.round(loadTimeoutMs / 1000)}초)`
+        ) as Error & { code?: string }
         timeoutErr.code = 'pptx-load-timeout'
         reject(timeoutErr)
-      }, LOAD_TIMEOUT_MS)
+      }, loadTimeoutMs)
     })
 
     Promise.race([loadPromise, timeoutPromise])
@@ -142,11 +204,13 @@ export function usePptxDocument(bytes: ArrayBuffer): PptxState {
         if (timer !== undefined) window.clearTimeout(timer)
         if (cancelled) {
           presentation.destroy()
+          killAll()
           return
         }
         const count = presentation.slideCount
         if (count <= 0) {
           presentation.destroy()
+          killAll()
           setState({
             doc: null,
             slideCount: 0,
@@ -160,7 +224,7 @@ export function usePptxDocument(bytes: ArrayBuffer): PptxState {
           })
           return
         }
-        loaded = presentation
+        activeDocRef.current = presentation
         const size = slideSizeOf(presentation)
         log.info(`PPTX 로드 완료: ${count}슬라이드 (${size.w}x${size.h})`)
         setState({
@@ -173,7 +237,7 @@ export function usePptxDocument(bytes: ArrayBuffer): PptxState {
       })
       .catch((error: unknown) => {
         if (timer !== undefined) window.clearTimeout(timer)
-        // 타임아웃 뒤 뒤늦게 완료된 워커도 반드시 정리한다.
+        killAll()
         void loadPromise.then(
           (late) => late.destroy(),
           () => undefined
@@ -192,17 +256,14 @@ export function usePptxDocument(bytes: ArrayBuffer): PptxState {
     return () => {
       cancelled = true
       if (timer !== undefined) window.clearTimeout(timer)
-      if (loaded) {
-        loaded.destroy()
-        loaded = null
-      } else {
-        void loadPromise.then(
-          (late) => late.destroy(),
-          () => undefined
-        )
-      }
+      // 문서 전환·닫기 시 load() 완료 여부와 무관하게 워커를 즉시 종료한다.
+      killAll()
+      void loadPromise.then(
+        (late) => late.destroy(),
+        () => undefined
+      )
     }
-  }, [bytes])
+  }, [bytes, loadTimeoutMs])
 
-  return state
+  return { ...state, abortOnRenderTimeout }
 }

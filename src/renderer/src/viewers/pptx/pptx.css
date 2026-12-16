@@ -16,9 +16,12 @@
 .pptx-slides {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: 14px;
   padding: 20px;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
 }
 
 .pptx-slide {
@@ -27,6 +30,7 @@
   box-shadow: var(--page-shadow);
   overflow: hidden;
   flex-shrink: 0;
+  margin-inline: auto;
 }
 
 .pptx-slide__canvas {

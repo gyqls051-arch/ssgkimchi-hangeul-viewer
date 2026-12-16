@@ -96,16 +96,52 @@
   WriteRegStr SHELL_CONTEXT "Software\Classes\${PROGID}\shell\open\command" "" "$\"$appExe$\" $\"%1$\""
 !macroend
 
-; 옛 표시 이름("싹싹김치 한글뷰어")으로 남은 바탕화면·시작 메뉴 바로가기를 정리해 중복을 막는다.
+; .lnk 파일의 대상 경로를 IShellLinkW + IPersistFile 로 읽어 $R0 에 담는다.
+; 읽지 못하거나 대상 파일이 없으면 빈 문자열을 돌려주어(fail-closed) 남의 바로가기를 건드리지 않는다.
+!macro SSGKIMCHI_DELETE_OUR_SHORTCUT LNKPATH
+  ${If} ${FileExists} `${LNKPATH}`
+    Push $0
+    Push $1
+    Push $2
+    Push $R0
+    StrCpy $R0 ""
+    System::Call 'ole32::CoCreateInstance(g "{00021401-0000-0000-C000-000000000046}", p 0, i 1, g "{000214F9-0000-0000-C000-000000000046}", *p .r1) i .r0'
+    ${If} $0 == 0
+    ${AndIf} $1 != 0
+      ; IShellLinkW::QueryInterface(IID_IPersistFile, &ppf)
+      System::Call '$1->0(g "{0000010B-0000-0000-C000-000000000046}", *p .r2) i .r0'
+      ${If} $0 == 0
+      ${AndIf} $2 != 0
+        ; IPersistFile::Load(LNKPATH, STGM_READ=0)
+        System::Call '$2->5(w `${LNKPATH}`, i 0) i .r0'
+        ${If} $0 == 0
+          ; IShellLinkW::GetPath(buf, NSIS_MAX_STRLEN, NULL, 0) — S_OK(0) 일 때만 경로 채택
+          System::Call '$1->3(w .R0, i ${NSIS_MAX_STRLEN}, p 0, i 0) i .r0'
+          ${If} $0 != 0
+            StrCpy $R0 ""
+          ${EndIf}
+        ${EndIf}
+        System::Call '$2->2()'
+      ${EndIf}
+      System::Call '$1->2()'
+    ${EndIf}
+    ; 대상 경로가 우리 실행 파일로 확인될 때만 지운다. 확인할 수 없거나 다른 프로그램이면 남긴다.
+    ${If} $R0 != ""
+    ${AndIf} $R0 == "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+      WinShell::UninstShortcut `${LNKPATH}`
+      Delete `${LNKPATH}`
+    ${EndIf}
+    Pop $R0
+    Pop $2
+    Pop $1
+    Pop $0
+  ${EndIf}
+!macroend
+
+; 옛 표시 이름("싹싹김치 한글뷰어")으로 남은 바탕화면·시작 메뉴 바로가기가 우리 실행 파일을 가리킬 때만 정리한다.
 !macro SSGKIMCHI_CLEAN_LEGACY_SHORTCUTS
-  ${If} ${FileExists} "$DESKTOP\싹싹김치 한글뷰어.lnk"
-    WinShell::UninstShortcut "$DESKTOP\싹싹김치 한글뷰어.lnk"
-    Delete "$DESKTOP\싹싹김치 한글뷰어.lnk"
-  ${EndIf}
-  ${If} ${FileExists} "$SMPROGRAMS\싹싹김치 한글뷰어.lnk"
-    WinShell::UninstShortcut "$SMPROGRAMS\싹싹김치 한글뷰어.lnk"
-    Delete "$SMPROGRAMS\싹싹김치 한글뷰어.lnk"
-  ${EndIf}
+  !insertmacro SSGKIMCHI_DELETE_OUR_SHORTCUT "$DESKTOP\싹싹김치 한글뷰어.lnk"
+  !insertmacro SSGKIMCHI_DELETE_OUR_SHORTCUT "$SMPROGRAMS\싹싹김치 한글뷰어.lnk"
 !macroend
 
 !macro SSGKIMCHI_UNREGISTER_OPEN_WITH EXT PROGID
