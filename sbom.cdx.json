@@ -2,7 +2,7 @@
   "$schema": "https://cyclonedx.org/schema/bom-1.6.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:8ee8ac83-6df3-502b-aec0-c7efb583920f",
+  "serialNumber": "urn:uuid:8d42a03d-640d-56be-9925-4b38f8d6f7e5",
   "version": 1,
   "metadata": {
     "tools": {
@@ -16,10 +16,10 @@
     },
     "component": {
       "type": "application",
-      "bom-ref": "app:ssgkimchi-hangeul-viewer@0.2.3",
+      "bom-ref": "app:ssgkimchi-hangeul-viewer@0.2.4",
       "name": "ssgkimchi-hangeul-viewer",
-      "version": "0.2.3",
-      "purl": "pkg:npm/ssgkimchi-hangeul-viewer@0.2.3",
+      "version": "0.2.4",
+      "purl": "pkg:npm/ssgkimchi-hangeul-viewer@0.2.4",
       "copyright": "Copyright (c) 2026 싹싹김치",
       "licenses": [
         {
@@ -40,7 +40,7 @@
       },
       {
         "name": "ssgkimchi:inventory:fingerprint",
-        "value": "8ee8ac836df3602beec0c7efb583920fca62298a55fa2c2c5afca5ddc4ef1b32"
+        "value": "8d42a03d640df6be19254b38f8d6f7e537468e87c6c302da25ebd32283af768f"
       },
       {
         "name": "ssgkimchi:inventory:lockfile",
@@ -48,7 +48,7 @@
       },
       {
         "name": "ssgkimchi:inventory:lockfile-sha256",
-        "value": "a2084758f2d9bf048024109c754c06e1a115e62721c00009b662b97fe899ec15"
+        "value": "9193a1fc60509c7a88fbae0857a68e97cc4ecfa80bc07684ed05742cd1ed6455"
       },
       {
         "name": "ssgkimchi:inventory:scope",
@@ -5548,7 +5548,7 @@
   ],
   "dependencies": [
     {
-      "ref": "app:ssgkimchi-hangeul-viewer@0.2.3",
+      "ref": "app:ssgkimchi-hangeul-viewer@0.2.4",
       "dependsOn": [
         "asset:app:pretendard-variable",
         "npm:@rhwp/core@0.7.19:node_modules/@rhwp/core",
