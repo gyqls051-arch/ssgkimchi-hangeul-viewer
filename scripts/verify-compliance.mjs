@@ -71,12 +71,12 @@ function checkReadme(readme, packageJson) {
   const forbiddenClaims = [
     [/100\s*%\s*(?:오프라인|offline)/i, 'README must not claim 100% offline operation'],
     [/추가\s*정보\s*(?:→|->)\s*실행/i, 'README must not instruct users to bypass SmartScreen'],
-    [/인쇄\s*\(\s*Ctrl\+P\s*\)/i, 'README must not advertise printing as a feature'],
-    [/^\|[^\n]*pptx/im, 'README must not list PPTX in the supported-format table']
+    [/인쇄\s*\(\s*Ctrl\+P\s*\)/i, 'README must not advertise printing as a feature']
   ]
   for (const [pattern, message] of forbiddenClaims) check(!pattern.test(readme), message)
 
-  check(/PPTX[^\n]*미리보기[^\n]*지원하지 않/i.test(readme), 'README must state that PPTX preview is unavailable')
+  check(/^\|[^\n]*pptx/im.test(readme), 'README must list PPTX in the supported-format table')
+  check(/\.ppt\b[^\n]*(?:기본 프로그램|지원하지 않)/i.test(readme), 'README must state legacy .ppt handling')
   check(/로컬/.test(readme) && /업로드하지/.test(readme), 'README must use a scoped local-rendering/no-upload statement')
   check(/인쇄[^\n]*(?:미지원|지원하지|비활성화)/.test(readme), 'README must accurately state that printing is unavailable')
 
@@ -116,7 +116,14 @@ function checkSbom(sbom, inventory) {
   const components = Array.isArray(sbom.components) ? sbom.components : []
   const dependencies = Array.isArray(sbom.dependencies) ? sbom.dependencies : []
   const refs = new Set([sbom.metadata?.component?.['bom-ref'], ...components.map((component) => component['bom-ref'])])
-  check(components.length === inventory.packages.length + inventory.assets.length + inventory.rhwpCrates.crates.length, 'SBOM component count does not match the generated inventory')
+  const uniqueCrates = new Set([
+    ...inventory.rhwpCrates.crates.map((crate) => `pkg:cargo/${crate.name}@${crate.version}`),
+    ...inventory.silurusCrates.crates.map((crate) => `pkg:cargo/${crate.name}@${crate.version}`)
+  ])
+  check(
+    components.length === inventory.packages.length + inventory.assets.length + uniqueCrates.size,
+    'SBOM component count does not match the generated inventory'
+  )
 
   const npmComponents = components.filter((component) =>
     component.properties?.some((property) => property.name === 'ssgkimchi:inventory:package-path')
@@ -130,8 +137,12 @@ function checkSbom(sbom, inventory) {
   check(Boolean(electron), 'SBOM must include Electron despite its development-dependency lock flag')
   const chromium = components.find((component) => component['bom-ref'] === 'asset:electron:chromium-runtime')
   const rhwpWasm = components.find((component) => component['bom-ref'] === 'asset:rhwp:rhwp-bg-wasm')
+  const silurusWasm = components.find((component) => component['bom-ref'] === 'asset:silurus:pptx-parser-bg-wasm')
+  const silurusPresets = components.find((component) => component['bom-ref'] === 'asset:silurus:preset-shape-definitions')
   check(Boolean(chromium), 'SBOM must include the Chromium runtime notice component')
   check(Boolean(rhwpWasm), 'SBOM must include the @rhwp/core WASM component')
+  check(Boolean(silurusWasm), 'SBOM must include the @silurus/ooxml PPTX WASM component')
+  check(Boolean(silurusPresets), 'SBOM must include the @silurus/ooxml MPL-2.0 preset definitions component')
 
   const dependencyRefs = new Set()
   for (const dependency of dependencies) {
@@ -155,6 +166,10 @@ function checkSbom(sbom, inventory) {
   check(
     metadataProperties.some((property) => property.name === 'ssgkimchi:inventory:scope-limitation:rhwp-wasm'),
     'SBOM must disclose @rhwp WASM scope limits'
+  )
+  check(
+    metadataProperties.some((property) => property.name === 'ssgkimchi:inventory:scope-limitation:silurus-wasm'),
+    'SBOM must disclose @silurus/ooxml WASM scope limits'
   )
 }
 
@@ -204,6 +219,7 @@ try {
   const legalReview = readRepositoryText('LEGAL_REVIEW.md')
   check(/외부/.test(legalReview) && /권리자/.test(legalReview) && /법률.*승인/.test(legalReview), 'LEGAL_REVIEW.md must state that rights-holder/legal approval remains external')
   check(/pptx-preview/.test(legalReview) && /오너 결정[^\n]*2026-12-16/.test(legalReview), 'LEGAL_REVIEW.md must record the dated owner decision on pptx-preview')
+  check(/@silurus\/ooxml/.test(legalReview) && /MPL-2\.0/.test(legalReview), 'LEGAL_REVIEW.md must track @silurus/ooxml MIT/MPL-2.0/WASM disclosures')
   check(/Liberation/.test(legalReview) && /GPL/.test(legalReview), 'LEGAL_REVIEW.md must track the Liberation GPL source question')
   check(/rhwp_bg\.wasm|WASM/.test(legalReview), 'LEGAL_REVIEW.md must track @rhwp WASM scope limits')
 
@@ -214,6 +230,8 @@ try {
     'APPLICATION INTERFACE FONT LICENSE (PRETENDARD)',
     'LICENSES.chromium.html',
     '@RHWP/CORE WEBASSEMBLY SCOPE DISCLOSURE',
+    '@SILURUS/OOXML PPTX WEBASSEMBLY & PRESET GEOMETRY DISCLOSURE',
+    'Mozilla Public License Version 2.0',
     LIBERATION.copyright,
     LIBERATION.sourceUrl
   ]

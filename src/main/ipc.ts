@@ -18,10 +18,10 @@ import { readLegalDocument, revealChromiumNotices } from './legal'
 import type { OpenedDocumentMessage, OpenFailure } from '../preload/api'
 
 const FILTERS: Electron.FileFilter[] = [
-  { name: '지원 문서', extensions: ['hwp', 'hwpx', 'pdf', 'docx', 'xlsx'] },
+  { name: '지원 문서', extensions: ['hwp', 'hwpx', 'pdf', 'docx', 'xlsx', 'pptx'] },
   { name: '한글 문서', extensions: ['hwp', 'hwpx'] },
   { name: 'PDF', extensions: ['pdf'] },
-  { name: 'Microsoft Office', extensions: ['docx', 'xlsx'] }
+  { name: 'Microsoft Office', extensions: ['docx', 'xlsx', 'pptx'] }
 ]
 
 /** 배너가 여는 곳은 이 주소 하나뿐이다. */
@@ -83,7 +83,7 @@ async function openFailureOf(
   return failure
 }
 
-/** 미리보기가 없는 PPTX 를 Windows 에 연결된 프로그램으로 넘긴다. 다른 형식은 넘기지 않는다. */
+/** 미리보기가 없는 구형 PPT 를 Windows 에 연결된 프로그램으로 넘긴다. 다른 형식은 넘기지 않는다. */
 async function openInDefaultApp(path: string): Promise<boolean> {
   const target = resolve(path)
   // 드라이브 글자 뒤의 ':' 는 파일 속 다른 스트림을 가리키므로 넘기지 않는다.

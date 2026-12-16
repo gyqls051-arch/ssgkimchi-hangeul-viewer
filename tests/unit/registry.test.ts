@@ -15,10 +15,13 @@ describe('resolveViewer (포맷 라우팅)', () => {
   it('확장자로 오피스 포맷을 라우팅한다', () => {
     expect(resolveViewer('a.docx', ZIP).id).toBe('docx')
     expect(resolveViewer('a.xlsx', ZIP).id).toBe('xlsx')
+    expect(resolveViewer('a.pptx', ZIP).id).toBe('pptx')
   })
 
-  it('PPTX 는 미리보기가 없다', () => {
-    expect(resolveViewer('a.pptx', ZIP).id).toBe('unsupported')
+  it('PPTX 는 ZIP 매직이 아니면 위조/손상으로 거부하고, 구형 PPT 는 미지원이다', () => {
+    expect(resolveViewer('a.pptx', JUNK).id).toBe('unsupported')
+    expect(resolveViewer('a.pptx', OLE).id).toBe('unsupported')
+    expect(resolveViewer('legacy.ppt', OLE).id).toBe('unsupported')
   })
 
   it('PDF는 매직바이트가 확장자보다 우선한다 (확장자 위조 방어)', () => {
@@ -37,5 +40,6 @@ describe('resolveViewer (포맷 라우팅)', () => {
   it('대문자 확장자도 처리한다', () => {
     expect(resolveViewer('REPORT.PDF', PDF).id).toBe('pdf')
     expect(resolveViewer('REPORT.HWPX', ZIP).id).toBe('hwp')
+    expect(resolveViewer('SLIDES.PPTX', ZIP).id).toBe('pptx')
   })
 })

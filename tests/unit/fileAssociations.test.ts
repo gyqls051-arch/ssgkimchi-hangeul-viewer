@@ -11,7 +11,8 @@ const associations = [
   ['hwpx', 'Ssgkimchi.HangeulViewer.hwpx'],
   ['pdf', 'Ssgkimchi.HangeulViewer.pdf'],
   ['docx', 'Ssgkimchi.HangeulViewer.docx'],
-  ['xlsx', 'Ssgkimchi.HangeulViewer.xlsx']
+  ['xlsx', 'Ssgkimchi.HangeulViewer.xlsx'],
+  ['pptx', 'Ssgkimchi.HangeulViewer.pptx']
 ] as const
 
 const legacy = ['한글 문서', '한글 문서(HWPX)', 'PDF 문서', 'Word 문서', 'Excel 문서', 'PowerPoint 문서']
@@ -47,5 +48,17 @@ describe('Windows 파일 연결 설치 동작', () => {
     expect(nsis).toContain('${If} ${FLAG} == $installMode')
     // 설치 시작 때 명령이 우리 실행 파일인지 확인한 표시가 있을 때만 지운다.
     expect(nsis.indexOf('SSGKIMCHI_MARK_LEGACY_PROGID')).toBeLessThan(nsis.indexOf('SSGKIMCHI_CLEAN_MARKED_LEGACY_PROGID'))
+  })
+
+  it('보이는 설치 이름·바로가기는 싹싹뷰어이고, productName·appId·설치파일명은 유지하며 옛 바로가기를 정리한다', () => {
+    expect(builder).toContain('appId: com.ssgkimchi.hangeulviewer')
+    expect(builder).toContain('productName: 싹싹김치 한글뷰어')
+    expect(builder).toContain('artifactName: ssgkimchi-hangeul-viewer-${version}-setup.exe')
+    expect(builder).toContain('shortcutName: 싹싹뷰어')
+    expect(builder).toContain('uninstallDisplayName: 싹싹뷰어 ${version}')
+    expect(nsis).toContain('Name "싹싹뷰어"')
+    expect(nsis).toContain('"FriendlyAppName" "싹싹뷰어"')
+    expect(nsis).toContain('Delete "$DESKTOP\\싹싹김치 한글뷰어.lnk"')
+    expect(nsis).toContain('Delete "$SMPROGRAMS\\싹싹김치 한글뷰어.lnk"')
   })
 })

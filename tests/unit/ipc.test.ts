@@ -134,9 +134,9 @@ describe('열지 못한 파일', () => {
     expect(failure().code).toBe('unreachable')
   })
 
-  it('PPTX 만, 화면에 있는 번호일 때만 기본 프로그램으로 넘기고 되돌아오면 알아챈다', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'ssgkimchi-pptx-'))
-    const path = join(dir, '발표.pptx')
+  it('구형 PPT 만, 화면에 있는 번호일 때만 기본 프로그램으로 넘기고 되돌아오면 알아챈다', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'ssgkimchi-ppt-'))
+    const path = join(dir, '발표.ppt')
     await writeFile(path, 'x')
     mocks.readDoc.mockRejectedValue(new Error('미리보기를 지원하지 않는 형식입니다.'))
     await openPath(win, path)
@@ -157,7 +157,7 @@ describe('열지 못한 파일', () => {
     await rm(dir, { recursive: true })
   })
 
-  it('PPTX 가 아닌 파일은 기본 프로그램으로 넘기지 않는다', async () => {
+  it('구형 PPT 가 아닌 파일은 기본 프로그램으로 넘기지 않는다', async () => {
     mocks.readDoc.mockRejectedValue(missing)
     await openPath(win, join(tmpdir(), '문서.pdf'))
     expect(await call('open:default-app', failure().seq)).toBe(false)

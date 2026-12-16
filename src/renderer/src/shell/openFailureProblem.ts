@@ -41,14 +41,14 @@ const MESSAGES: Record<OpenFailureCode, [cause: string, fix: string]> = {
   ],
   unsupported: [
     '지원하지 않는 형식입니다.',
-    '한글(HWP·HWPX), PDF, Word(DOCX), Excel(XLSX) 파일을 열어 주세요.'
+    '한글(HWP·HWPX), PDF, Word(DOCX), Excel(XLSX), PowerPoint(PPTX) 파일을 열어 주세요.'
   ],
   'preview-off': [
-    '이 앱에는 지금 PowerPoint(PPTX) 미리보기 기능이 없습니다. 파일에 문제가 있는 것은 아닙니다.',
-    'PowerPoint처럼 이 컴퓨터에 연결된 프로그램으로 열어 주세요.'
+    '구형 PowerPoint(PPT) 형식은 직접 미리보기를 지원하지 않습니다. 최신 PPTX 형식은 바로 열 수 있습니다.',
+    'PowerPoint처럼 이 컴퓨터에 연결된 프로그램으로 열거나, PPTX로 다시 저장해 열어 주세요.'
   ],
   'preview-off-self': [
-    '이 컴퓨터에서 PPTX의 기본 프로그램이 싹싹김치 한글뷰어로 되어 있어 같은 화면으로 돌아왔습니다.',
+    '이 컴퓨터에서 PPT의 기본 프로그램이 싹싹뷰어로 되어 있어 같은 화면으로 돌아왔습니다.',
     '탐색기에서 파일을 마우스 오른쪽 단추로 누르고 연결 프로그램 > 다른 앱 선택에서 PowerPoint 등을 골라 주세요.'
   ],
   unknown: [
@@ -63,7 +63,7 @@ export function openFailureProblem({ code, detail, seq }: OpenFailure): DocProbl
   const [cause, fix] = MESSAGES[code]
   if (code === 'preview-off' || code === 'preview-off-self') {
     return {
-      title: 'PPTX 미리보기는 지금 지원하지 않습니다',
+      title: '구형 PowerPoint(PPT) 미리보기는 지원하지 않습니다',
       cause,
       // 압축 파일·메일에서 바로 끌어온 파일은 넘겨줄 위치가 없다.
       fix: seq === undefined ? NO_PATH_FIX : fix,

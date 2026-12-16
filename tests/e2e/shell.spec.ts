@@ -25,6 +25,8 @@ test('프로그램 정보 — 라이선스·고지·개인정보·구성요소 �
     const body = win.locator('.info-dialog__document')
     for (const [tab, expected] of [
       ['오픈소스 고지', '@RHWP/CORE WEBASSEMBLY SCOPE DISCLOSURE'],
+      ['오픈소스 고지', '@SILURUS/OOXML PPTX WEBASSEMBLY & PRESET GEOMETRY DISCLOSURE'],
+      ['오픈소스 고지', 'Mozilla Public License Version 2.0'],
       ['글꼴 라이선스', 'Copyright (c) 2007 Red Hat, Inc.'],
       ['화면 글꼴 라이선스', 'SIL OPEN FONT LICENSE Version 1.1'],
       ['개인정보', 'settings.json'],

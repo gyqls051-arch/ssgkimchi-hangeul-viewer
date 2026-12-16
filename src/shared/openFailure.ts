@@ -1,7 +1,7 @@
 import type { OpenFailureCode } from '../preload/api'
 
-/** 미리보기를 끈 형식. 내용을 읽지 않고 안내와 기본 프로그램으로 열기만 제공한다. */
-export const PREVIEW_OFF_EXT = '.pptx'
+/** 미리보기를 끈 구형 형식(.ppt). 내용을 읽지 않고 안내와 기본 프로그램으로 열기만 제공한다. */
+export const PREVIEW_OFF_EXT = '.ppt'
 
 const RULES: Array<[RegExp, OpenFailureCode]> = [
   [/미리보기를 지원하지 않는/u, 'preview-off'],

@@ -19,6 +19,13 @@ export default defineConfig({
         '@renderer': resolve('src/renderer/src')
       }
     },
+    optimizeDeps: {
+      // Vite 7 dev optimizer가 @silurus/ooxml 의 new URL('...wasm', import.meta.url) 경로를 깨뜨리지 않게 제외
+      exclude: ['@silurus/ooxml']
+    },
+    worker: {
+      format: 'es'
+    },
     plugins: [react()],
     build: {
       outDir: 'out/renderer',

@@ -47,7 +47,7 @@ export default function InfoDialog({ open, version, onClose }: Props) {
     <Modal
       open={open}
       title="프로그램 정보 · 라이선스"
-      eyebrow={`싹싹김치 한글뷰어 ${version ?? ''}`}
+      eyebrow={`싹싹뷰어 ${version ?? ''}`}
       description={`무료 프로그램입니다. 한글과컴퓨터, Microsoft, Adobe와 제휴 관계가 없습니다.`}
       panelClassName="info-dialog"
       initialFocusRef={closeRef}

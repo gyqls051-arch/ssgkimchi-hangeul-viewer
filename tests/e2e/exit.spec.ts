@@ -11,7 +11,7 @@ test('파일 메뉴의 종료도 창 X 와 같은 확인을 거치고, 계속 �
   const app = await launchWith(fixture('sample.pdf'), { SSGKIMCHI_EXIT_CONFIRM: '1' })
   const win = await app.firstWindow()
   await win.waitForSelector('.pdf-page__canvas')
-  const dialog = win.getByRole('dialog', { name: '싹싹김치 한글뷰어를 종료할까요?' })
+  const dialog = win.getByRole('dialog', { name: '싹싹뷰어를 종료할까요?' })
 
   await clickQuit(app)
   await dialog.getByRole('button', { name: '계속 보기' }).click()

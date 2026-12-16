@@ -14,7 +14,7 @@ interface Props {
 
 type RecentItem = Awaited<ReturnType<typeof window.api.listRecent>>[number]
 
-const FORMATS = ['HWP · HWPX', 'PDF', 'DOCX', 'XLSX']
+const FORMATS = ['HWP · HWPX', 'PDF', 'DOCX', 'XLSX', 'PPTX']
 
 const EXT_LABEL: Record<string, string> = {
   '.pdf': 'PDF',
@@ -22,7 +22,7 @@ const EXT_LABEL: Record<string, string> = {
   '.hwpx': '한글',
   '.docx': 'Word',
   '.xlsx': 'Excel',
-  '.pptx': 'PowerPoint' // 이전 버전에서 연 항목이 목록에 남아 있을 수 있다
+  '.pptx': 'PowerPoint'
 }
 
 /** 문서가 열리지 않았을 때의 첫 화면 (지원 포맷 안내 + 최근 파일) */

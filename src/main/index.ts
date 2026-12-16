@@ -90,7 +90,7 @@ function filesFromArgv(argv: string[]): string[] {
   for (const argument of argv.slice(1)) {
     if (argument.startsWith('-') || argument === '.') continue
     const lower = argument.toLowerCase()
-    // PPTX 는 안내와 기본 프로그램으로 열기를 보여 주려고 받는다.
+    // 구형 PPT 는 안내와 기본 프로그램으로 열기를 보여 주려고 받는다.
     if (
       [...ALLOWED_EXT, PREVIEW_OFF_EXT].some((extension) => lower.endsWith(extension)) &&
       existsSync(argument)
@@ -223,7 +223,7 @@ function createWindow(state: WindowState): void {
     show: false,
     ...(offscreenTest ? { x: -20_000, y: -20_000, skipTaskbar: true, focusable: false, fullscreenable: false } : {}),
     backgroundColor: '#faf9f4',
-    title: '싹싹김치 한글뷰어',
+    title: '싹싹뷰어',
     // 설치본은 실행 파일의 아이콘을 쓴다. 개발 실행만 파일에서 읽는다.
     ...(isDev ? { icon: join(__dirname, '../../resources/icon.ico') } : {}),
     // 제목줄은 화면이 그리고, 최소화·최대화·닫기는 Windows 가 그 위에 그린다. 값은 global.css 와 같다.
@@ -435,6 +435,7 @@ if (!gotLock) {
   void app
     .whenReady()
     .then(async () => {
+      // 기존 설정·최근 파일 폴더(%APPDATA%\싹싹김치 한글뷰어)를 유지하려고 app 이름은 그대로 둔다.
       app.setName('싹싹김치 한글뷰어')
       registerAppProtocolHandler()
       applySecurity(isDev)

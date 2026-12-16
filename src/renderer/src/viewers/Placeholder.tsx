@@ -26,7 +26,7 @@ export default function Placeholder({ doc }: ViewerProps) {
           지원하지 않는 형식이거나, 확장자와 실제 내용이 다르거나, 암호가 걸린 문서입니다.
         </p>
         <p className="doc-status__text">
-          한글(HWP·HWPX), PDF, Word(DOCX), Excel(XLSX) 파일을 열어 주세요. 구형 DOC·XLS는 새
+          한글(HWP·HWPX), PDF, Word(DOCX), Excel(XLSX), PowerPoint(PPTX) 파일을 열어 주세요. 구형 DOC·XLS·PPT는 새
           형식으로 저장하면 열 수 있습니다.
         </p>
         <div className="doc-status__actions">

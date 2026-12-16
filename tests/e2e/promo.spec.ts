@@ -81,7 +81,7 @@ for (const [name, selector] of [
   ['biz_plan.hwp', '.hwp-page svg'],
   ['sample.docx', '.docx-host .docx-wrapper > *'],
   ['sample.xlsx', '.xlsx-host table'],
-  ['sample.pptx', '.doc-status--error']
+  ['sample.pptx', '.pptx-slide__canvas']
 ]) {
   test(`배너는 가장 작은 창에서 ${name} 의 도구와 본문을 가리지 않는다`, async () => {
     const app = await launchWith(fixture(name))

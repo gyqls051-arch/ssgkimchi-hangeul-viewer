@@ -11,7 +11,8 @@ export const ALLOWED_EXT = new Set([
   '.hwp',
   '.hwpx',
   '.docx',
-  '.xlsx'
+  '.xlsx',
+  '.pptx'
 ])
 
 /** 메모리 보호용 상한. 초과 시 거부. (렌더러 드롭 폴백과 공유하는 단일 상수) */
