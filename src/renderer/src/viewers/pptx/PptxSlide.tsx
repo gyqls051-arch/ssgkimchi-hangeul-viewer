@@ -33,10 +33,23 @@ export default function PptxSlide({
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const hasDrawnRef = useRef(false)
+  const docActiveRef = useRef(true)
+  const pendingTimersRef = useRef<Set<number>>(new Set())
   const [rendered, setRendered] = useState(false)
   const [slideError, setSlideError] = useState<string | null>(null)
 
   const { inView, setRef } = useInView((ratio) => onVisible?.(slideIndex, ratio))
+
+  // 문서가 바뀌거나 언마운트될 때만(이미 워커가 정리되는 시점) 진행 중인 렌더 감시 타이머를 해제한다.
+  useEffect(() => {
+    docActiveRef.current = true
+    const timers = pendingTimersRef.current
+    return () => {
+      docActiveRef.current = false
+      for (const id of timers) window.clearTimeout(id)
+      timers.clear()
+    }
+  }, [doc])
 
   const wrapRef = useCallback(
     (el: HTMLDivElement | null) => {
@@ -66,25 +79,38 @@ export default function PptxSlide({
     if (!inView) return
     let cancelled = false
     let debounceTimer: number | undefined
-    let timeoutTimer: number | undefined
+    const timers = pendingTimersRef.current
 
     const run = (): void => {
       // 실제 비트맵 폭(target.width * target.dpr)이 항상 3840px 이하가 되도록 제한한다.
       const target = computeRenderTarget(width, window.devicePixelRatio || 1)
       const renderPromise = doc.renderSlideToBitmap(slideIndex, target)
+      let timeoutTimer: number | undefined
+      const clearWatchdog = (): void => {
+        if (timeoutTimer !== undefined) {
+          window.clearTimeout(timeoutTimer)
+          timers.delete(timeoutTimer)
+          timeoutTimer = undefined
+        }
+      }
       const timeoutPromise = new Promise<never>((_resolve, reject) => {
         timeoutTimer = window.setTimeout(() => {
+          if (timeoutTimer !== undefined) {
+            timers.delete(timeoutTimer)
+            timeoutTimer = undefined
+          }
           const timeoutErr = new Error(`${slideIndex + 1}번 슬라이드 렌더링 시간 초과`) as Error & {
             code?: string
           }
           timeoutErr.code = 'pptx-render-timeout'
           reject(timeoutErr)
         }, SLIDE_RENDER_TIMEOUT_MS)
+        timers.add(timeoutTimer)
       })
 
       Promise.race([renderPromise, timeoutPromise])
         .then((bitmap) => {
-          if (timeoutTimer !== undefined) window.clearTimeout(timeoutTimer)
+          clearWatchdog()
           try {
             if (cancelled) return
             const canvas = canvasRef.current
@@ -102,18 +128,18 @@ export default function PptxSlide({
           }
         })
         .catch((error: unknown) => {
-          if (timeoutTimer !== undefined) window.clearTimeout(timeoutTimer)
+          clearWatchdog()
           void renderPromise.then(
             (late) => late.close(),
             () => undefined
           )
-          if (cancelled) return
           const code = (error as { code?: unknown } | null)?.code
           if (code === 'pptx-render-timeout') {
-            // 시간 초과 뒤 멈춘 렌더 작업이 워커에서 계속 돌지 않도록 워커를 즉시 종료한다.
-            onRenderTimeout?.(slideIndex)
+            // 화면에서 벗어난 뒤(cancelled)라도 문서가 열려 있으면 멈춘 워커를 반드시 종료한다.
+            if (docActiveRef.current) onRenderTimeout?.(slideIndex)
             return
           }
+          if (cancelled) return
           log.error(`${slideIndex + 1}번 슬라이드 렌더 실패`, error)
           setSlideError(`${slideIndex + 1}번 슬라이드를 표시하지 못했습니다.`)
         })
@@ -128,7 +154,7 @@ export default function PptxSlide({
     return () => {
       cancelled = true
       if (debounceTimer !== undefined) window.clearTimeout(debounceTimer)
-      if (timeoutTimer !== undefined) window.clearTimeout(timeoutTimer)
+      // 이미 워커에 보낸 렌더 작업의 시간 제한(timeoutTimer)은 화면에서 벗어나도 취소하지 않는다.
     }
   }, [inView, doc, slideIndex, width, onRenderTimeout])
 
