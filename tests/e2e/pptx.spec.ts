@@ -422,3 +422,86 @@ test('PPTX — 파싱·슬라이드 렌더 시간 초과 시 멈춘 워커를 �
   }
 })
 
+test('PPTX — 렌더가 멈춘 쪽에서 바로 이미 그린 쪽으로 돌아가도 시간 제한이 유지돼 워커를 종료한다', async () => {
+  const app = await launchBlank()
+  try {
+    const win = await app.firstWindow()
+    await win.waitForSelector('.empty')
+
+    await win.evaluate(() => {
+      const NativeWorker = window.Worker
+      const stats = { created: 0, terminated: 0, blockedSlide5: 0 }
+      ;(window as unknown as { __pptxOffscreenStats: typeof stats }).__pptxOffscreenStats = stats
+
+      window.Worker = new Proxy(NativeWorker, {
+        construct(target, args: [string | URL, WorkerOptions?], newTarget) {
+          const worker = Reflect.construct(target, args, newTarget) as Worker
+          if (args[1]?.type === 'module') {
+            stats.created += 1
+            const origPost = worker.postMessage.bind(worker)
+            const origTerminate = worker.terminate.bind(worker)
+            worker.postMessage = ((msg: unknown, transfer?: Transferable[]) => {
+              if (
+                msg &&
+                typeof msg === 'object' &&
+                (msg as { kind?: string; slideIndex?: number }).kind === 'renderSlide' &&
+                (msg as { slideIndex?: number }).slideIndex === 4
+              ) {
+                stats.blockedSlide5 += 1
+                return
+              }
+              return origPost(msg, transfer as never)
+            }) as Worker['postMessage']
+            worker.terminate = () => {
+              stats.terminated += 1
+              origTerminate()
+            }
+          }
+          return worker
+        }
+      })
+    })
+
+    await dropRealPath(app, fixture('korean-full.pptx'))
+    await expectSlideRendered(win, 1)
+
+    // 5쪽(렌더 멈춤 대상)으로 이동해 워커에 렌더 작업이 들어간 직후, 900ms 안에 이미 그린 1쪽으로 복귀한다.
+    const input = win.locator('.pptx-pageinput')
+    await input.click()
+    await input.fill('5')
+    await input.press('Enter')
+
+    await expect
+      .poll(() =>
+        win.evaluate(
+          () =>
+            (window as unknown as { __pptxOffscreenStats: { blockedSlide5: number } })
+              .__pptxOffscreenStats.blockedSlide5
+        )
+      )
+      .toBeGreaterThanOrEqual(1)
+
+    // 즉시 1쪽으로 돌아가 5쪽을 화면 밖으로 내보낸다(useInView false 전환).
+    await win.evaluate(() => {
+      const scroller = document.querySelector<HTMLElement>('.pptx-scroll')!
+      scroller.scrollTop = 0
+    })
+
+    // 5쪽이 화면 밖으로 벗어난 뒤에도 20초 타이머가 유지돼 멈춘 워커를 반드시 종료한다.
+    await win.waitForSelector('.pptx-status--error', { timeout: 35_000 })
+    await expect(win.getByRole('heading', { name: /그리는 시간이 너무 오래/u })).toBeVisible()
+    await expect
+      .poll(() =>
+        win.evaluate(() => {
+          const s = (
+            window as unknown as { __pptxOffscreenStats: { created: number; terminated: number } }
+          ).__pptxOffscreenStats
+          return s.terminated >= s.created && s.terminated >= 1
+        })
+      )
+      .toBe(true)
+  } finally {
+    await app.close()
+  }
+})
+
