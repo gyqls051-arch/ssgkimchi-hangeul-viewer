@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PptxPresentation } from '@silurus/ooxml/pptx'
 import type { SlideSize } from './usePptxDocument'
+import { computeRenderTarget } from './workerTracker'
 import { useInView } from '../../lib/useInView'
 import { createLogger } from '../../lib/logger'
 
 const log = createLogger('pptx')
 
-const MAX_RENDER_PIXEL_WIDTH = 3840
-const SLIDE_RENDER_TIMEOUT_MS = 20_000
+export const SLIDE_RENDER_TIMEOUT_MS = 20_000
 const ZOOM_DEBOUNCE_MS = 80
 
 interface Props {
@@ -18,6 +18,7 @@ interface Props {
   size: SlideSize
   onVisible?: (slideIndex: number, ratio: number) => void
   registerEl?: (slideIndex: number, el: HTMLDivElement | null) => void
+  onRenderTimeout?: (slideIndex: number) => void
 }
 
 /** PowerPoint 한 슬라이드 — 가시 영역에서만 워커가 ImageBitmap으로 그려 메인 스레드 멈춤을 방지 */
@@ -27,7 +28,8 @@ export default function PptxSlide({
   scale,
   size,
   onVisible,
-  registerEl
+  registerEl,
+  onRenderTimeout
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const hasDrawnRef = useRef(false)
@@ -67,14 +69,17 @@ export default function PptxSlide({
     let timeoutTimer: number | undefined
 
     const run = (): void => {
-      const rawDpr = Math.min(window.devicePixelRatio || 1, 2)
-      const dpr = Math.max(1, Math.min(rawDpr, MAX_RENDER_PIXEL_WIDTH / Math.max(1, width)))
-      const renderPromise = doc.renderSlideToBitmap(slideIndex, { width, dpr })
+      // 실제 비트맵 폭(target.width * target.dpr)이 항상 3840px 이하가 되도록 제한한다.
+      const target = computeRenderTarget(width, window.devicePixelRatio || 1)
+      const renderPromise = doc.renderSlideToBitmap(slideIndex, target)
       const timeoutPromise = new Promise<never>((_resolve, reject) => {
-        timeoutTimer = window.setTimeout(
-          () => reject(new Error(`${slideIndex + 1}번 슬라이드 렌더링 시간 초과`)),
-          SLIDE_RENDER_TIMEOUT_MS
-        )
+        timeoutTimer = window.setTimeout(() => {
+          const timeoutErr = new Error(`${slideIndex + 1}번 슬라이드 렌더링 시간 초과`) as Error & {
+            code?: string
+          }
+          timeoutErr.code = 'pptx-render-timeout'
+          reject(timeoutErr)
+        }, SLIDE_RENDER_TIMEOUT_MS)
       })
 
       Promise.race([renderPromise, timeoutPromise])
@@ -103,6 +108,12 @@ export default function PptxSlide({
             () => undefined
           )
           if (cancelled) return
+          const code = (error as { code?: unknown } | null)?.code
+          if (code === 'pptx-render-timeout') {
+            // 시간 초과 뒤 멈춘 렌더 작업이 워커에서 계속 돌지 않도록 워커를 즉시 종료한다.
+            onRenderTimeout?.(slideIndex)
+            return
+          }
           log.error(`${slideIndex + 1}번 슬라이드 렌더 실패`, error)
           setSlideError(`${slideIndex + 1}번 슬라이드를 표시하지 못했습니다.`)
         })
@@ -119,7 +130,7 @@ export default function PptxSlide({
       if (debounceTimer !== undefined) window.clearTimeout(debounceTimer)
       if (timeoutTimer !== undefined) window.clearTimeout(timeoutTimer)
     }
-  }, [inView, doc, slideIndex, width])
+  }, [inView, doc, slideIndex, width, onRenderTimeout])
 
   return (
     <div

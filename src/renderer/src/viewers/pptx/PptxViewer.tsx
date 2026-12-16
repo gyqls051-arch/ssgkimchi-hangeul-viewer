@@ -23,7 +23,9 @@ function preferredScrollBehavior(): ScrollBehavior {
 }
 
 export default function PptxViewer({ doc: input }: ViewerProps) {
-  const { doc, slideCount, slideSize, loading, error } = usePptxDocument(input.bytes)
+  const { doc, slideCount, slideSize, loading, error, abortOnRenderTimeout } = usePptxDocument(
+    input.bytes
+  )
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(input.view && !input.view.fitWidth ? input.view.scale : 1)
@@ -260,6 +262,7 @@ export default function PptxViewer({ doc: input }: ViewerProps) {
               size={slideSize}
               onVisible={handleVisible}
               registerEl={registerEl}
+              onRenderTimeout={abortOnRenderTimeout}
             />
           ))}
         </div>

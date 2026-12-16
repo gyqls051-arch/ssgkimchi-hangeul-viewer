@@ -212,3 +212,213 @@ test('열기 창의 확장자 목록에 PPTX 가 포함되고 구형 PPT 는 제
     await app.close()
   }
 })
+
+test('PPTX — 너비 맞춤 뒤 크게 확대해도 왼쪽이 잘리지 않고 좌우 끝까지 스크롤되며 비트맵 폭이 3840px 이하로 제한된다', async () => {
+  const app = await launchWith(fixture('korean-full.pptx'))
+  try {
+    const win = await app.firstWindow()
+    await expectSlideRendered(win, 1)
+
+    // 최대 배율(400%)까지 확대
+    const zoomIn = win.getByRole('button', { name: '확대', exact: true })
+    while (await zoomIn.isEnabled()) {
+      await zoomIn.click()
+    }
+
+    await expectSlideRendered(win, 1)
+
+    const metrics = await win.evaluate(() => {
+      const scroller = document.querySelector<HTMLElement>('.pptx-scroll')!
+      const slide = document.querySelector<HTMLElement>('.pptx-slide[data-slide="1"]')!
+      const canvas = slide.querySelector<HTMLCanvasElement>('.pptx-slide__canvas')!
+
+      scroller.scrollLeft = 0
+      const scrollerRect = scroller.getBoundingClientRect()
+      const leftRect = slide.getBoundingClientRect()
+
+      scroller.scrollLeft = scroller.scrollWidth
+      const rightRect = slide.getBoundingClientRect()
+
+      return {
+        scrollWidth: scroller.scrollWidth,
+        clientWidth: scroller.clientWidth,
+        leftGap: leftRect.left - scrollerRect.left,
+        rightOverflow: rightRect.right - scrollerRect.right,
+        canvasWidth: canvas.width
+      }
+    })
+
+    expect(metrics.scrollWidth).toBeGreaterThan(metrics.clientWidth + 200)
+    // 왼쪽 가장자리가 스크롤 영역 안쪽(>= 0)에 보여야 한다(잘림 없음).
+    expect(metrics.leftGap).toBeGreaterThanOrEqual(0)
+    // 오른쪽 끝까지 스크롤했을 때 슬라이드 오른쪽 끝이 화면 안에 들어온다.
+    expect(metrics.rightOverflow).toBeLessThanOrEqual(1)
+    expect(metrics.canvasWidth).toBeGreaterThan(0)
+    expect(metrics.canvasWidth).toBeLessThanOrEqual(3840)
+  } finally {
+    await app.close()
+  }
+})
+
+test('PPTX — 파싱 워커가 멈춘 상태에서 닫거나 다른 문서로 전환하면 완료를 기다리지 않고 워커를 즉시 강제 종료한다', async () => {
+  const app = await launchBlank()
+  try {
+    const win = await app.firstWindow()
+    await win.waitForSelector('.empty')
+
+    // PPTX 모듈 워커를 가로채 메시지를 삼켜 무한 대기 상태를 만들고 terminate 호출을 센다.
+    await win.evaluate(() => {
+      const NativeWorker = window.Worker
+      const stats = { created: 0, terminated: 0, hangEnabled: true }
+      ;(window as unknown as { __pptxWorkerStats: typeof stats }).__pptxWorkerStats = stats
+
+      window.Worker = new Proxy(NativeWorker, {
+        construct(target, args: [string | URL, WorkerOptions?], newTarget) {
+          const worker = Reflect.construct(target, args, newTarget) as Worker
+          if (args[1]?.type === 'module') {
+            stats.created += 1
+            const origPost = worker.postMessage.bind(worker)
+            const origTerminate = worker.terminate.bind(worker)
+            worker.postMessage = ((msg: unknown, transfer?: Transferable[]) => {
+              if (stats.hangEnabled && msg && typeof msg === 'object' && (msg as { kind?: string }).kind === 'parse') {
+                // 파싱 요청을 삼켜 워커가 영구적으로 응답하지 않는 상황을 재현한다.
+                return
+              }
+              return origPost(msg, transfer as never)
+            }) as Worker['postMessage']
+            worker.terminate = () => {
+              stats.terminated += 1
+              origTerminate()
+            }
+          }
+          return worker
+        }
+      })
+    })
+
+    // 1) 멈춘 PPTX 열기 → 로딩 화면에서 워커 생성 확인 → 닫기 누르면 즉시 강제 종료
+    await dropRealPath(app, fixture('korean-full.pptx'))
+    await win.waitForSelector('.doc-status--loading')
+    await expect
+      .poll(() =>
+        win.evaluate(
+          () => (window as unknown as { __pptxWorkerStats: { created: number } }).__pptxWorkerStats.created
+        )
+      )
+      .toBeGreaterThanOrEqual(1)
+
+    await win.click('button[title="문서 닫기"]')
+    await win.waitForSelector('.empty')
+    await expect
+      .poll(() =>
+        win.evaluate(() => {
+          const s = (
+            window as unknown as { __pptxWorkerStats: { created: number; terminated: number } }
+          ).__pptxWorkerStats
+          return s.terminated >= s.created && s.terminated >= 1
+        })
+      )
+      .toBe(true)
+
+    // 2) 다시 멈춘 PPTX 열기 → 완료 전 다른 문서(DOCX)로 전환해도 즉시 강제 종료되고 새 문서가 열린다.
+    const beforeSecond = await win.evaluate(
+      () => (window as unknown as { __pptxWorkerStats: { created: number } }).__pptxWorkerStats.created
+    )
+    await dropRealPath(app, fixture('korean-full.pptx'))
+    await win.waitForSelector('.doc-status--loading')
+    await expect
+      .poll(() =>
+        win.evaluate(
+          () => (window as unknown as { __pptxWorkerStats: { created: number } }).__pptxWorkerStats.created
+        )
+      )
+      .toBeGreaterThan(beforeSecond)
+
+    await dropRealPath(app, fixture('sample.docx'))
+    await win.waitForSelector('.docx-host .docx-wrapper > *')
+    await expect
+      .poll(() =>
+        win.evaluate(() => {
+          const s = (
+            window as unknown as { __pptxWorkerStats: { created: number; terminated: number } }
+          ).__pptxWorkerStats
+          return s.terminated >= s.created
+        })
+      )
+      .toBe(true)
+  } finally {
+    await app.close()
+  }
+})
+
+test('PPTX — 파싱·슬라이드 렌더 시간 초과 시 멈춘 워커를 강제 종료하고 오류를 안내한다', async () => {
+  const app = await launchBlank()
+  try {
+    const win = await app.firstWindow()
+    await win.waitForSelector('.empty')
+
+    // 1) 파싱 시간 초과(30초) → 워커 강제 종료 + 시간 초과 안내
+    await win.evaluate(() => {
+      const NativeWorker = window.Worker
+      const stats = { created: 0, terminated: 0, blockKind: 'parse' as 'parse' | 'renderSlide' | 'none' }
+      ;(window as unknown as { __pptxTimeoutStats: typeof stats }).__pptxTimeoutStats = stats
+
+      window.Worker = new Proxy(NativeWorker, {
+        construct(target, args: [string | URL, WorkerOptions?], newTarget) {
+          const worker = Reflect.construct(target, args, newTarget) as Worker
+          if (args[1]?.type === 'module') {
+            stats.created += 1
+            const origPost = worker.postMessage.bind(worker)
+            const origTerminate = worker.terminate.bind(worker)
+            worker.postMessage = ((msg: unknown, transfer?: Transferable[]) => {
+              const kind = msg && typeof msg === 'object' ? (msg as { kind?: string }).kind : undefined
+              if (stats.blockKind !== 'none' && kind === stats.blockKind) return
+              return origPost(msg, transfer as never)
+            }) as Worker['postMessage']
+            worker.terminate = () => {
+              stats.terminated += 1
+              origTerminate()
+            }
+          }
+          return worker
+        }
+      })
+    })
+
+    await dropRealPath(app, fixture('sample.pptx'))
+    await win.waitForSelector('.pptx-status--error', { timeout: 45_000 })
+    await expect(win.getByRole('heading', { name: /여는 시간이 너무 오래/u })).toBeVisible()
+    await expect
+      .poll(() =>
+        win.evaluate(() => {
+          const s = (
+            window as unknown as { __pptxTimeoutStats: { created: number; terminated: number } }
+          ).__pptxTimeoutStats
+          return s.terminated >= s.created && s.terminated >= 1
+        })
+      )
+      .toBe(true)
+
+    // 2) 슬라이드 렌더 시간 초과(20초) → 워커 강제 종료 + 렌더 중단 안내
+    await win.evaluate(() => {
+      const s = (window as unknown as { __pptxTimeoutStats: { blockKind: string } }).__pptxTimeoutStats
+      s.blockKind = 'renderSlide'
+    })
+    await dropRealPath(app, fixture('sample.pptx'))
+    await win.waitForSelector('.pptx-status--error', { timeout: 35_000 })
+    await expect(win.getByRole('heading', { name: /그리는 시간이 너무 오래/u })).toBeVisible()
+    await expect
+      .poll(() =>
+        win.evaluate(() => {
+          const s = (
+            window as unknown as { __pptxTimeoutStats: { created: number; terminated: number } }
+          ).__pptxTimeoutStats
+          return s.terminated >= s.created && s.terminated >= 2
+        })
+      )
+      .toBe(true)
+  } finally {
+    await app.close()
+  }
+})
+

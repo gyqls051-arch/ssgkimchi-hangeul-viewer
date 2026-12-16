@@ -50,7 +50,7 @@ describe('Windows 파일 연결 설치 동작', () => {
     expect(nsis.indexOf('SSGKIMCHI_MARK_LEGACY_PROGID')).toBeLessThan(nsis.indexOf('SSGKIMCHI_CLEAN_MARKED_LEGACY_PROGID'))
   })
 
-  it('보이는 설치 이름·바로가기는 싹싹뷰어이고, productName·appId·설치파일명은 유지하며 옛 바로가기를 정리한다', () => {
+  it('보이는 설치 이름·바로가기는 싹싹뷰어이고, productName·appId·설치파일명은 유지하며 대상이 우리 실행 파일인 옛 바로가기만 정리한다', () => {
     expect(builder).toContain('appId: com.ssgkimchi.hangeulviewer')
     expect(builder).toContain('productName: 싹싹김치 한글뷰어')
     expect(builder).toContain('artifactName: ssgkimchi-hangeul-viewer-${version}-setup.exe')
@@ -58,7 +58,11 @@ describe('Windows 파일 연결 설치 동작', () => {
     expect(builder).toContain('uninstallDisplayName: 싹싹뷰어 ${version}')
     expect(nsis).toContain('Name "싹싹뷰어"')
     expect(nsis).toContain('"FriendlyAppName" "싹싹뷰어"')
-    expect(nsis).toContain('Delete "$DESKTOP\\싹싹김치 한글뷰어.lnk"')
-    expect(nsis).toContain('Delete "$SMPROGRAMS\\싹싹김치 한글뷰어.lnk"')
+    expect(nsis).toContain('SSGKIMCHI_DELETE_OUR_SHORTCUT "$DESKTOP\\싹싹김치 한글뷰어.lnk"')
+    expect(nsis).toContain('SSGKIMCHI_DELETE_OUR_SHORTCUT "$SMPROGRAMS\\싹싹김치 한글뷰어.lnk"')
+    expect(nsis).toContain('ole32::CoCreateInstance')
+    expect(nsis).toContain('${AndIf} $R0 == "$INSTDIR\\${APP_EXECUTABLE_FILENAME}"')
+    expect(nsis).not.toContain('Delete "$DESKTOP\\싹싹김치 한글뷰어.lnk"')
+    expect(nsis).not.toContain('Delete "$SMPROGRAMS\\싹싹김치 한글뷰어.lnk"')
   })
 })
