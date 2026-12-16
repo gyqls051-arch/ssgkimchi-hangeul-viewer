@@ -1,17 +1,23 @@
 import { app, BrowserWindow, dialog, ipcMain, screen } from 'electron'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { applySecurity } from './security'
-import { buildMenu } from './menu'
-import { cancelActiveOpen, openPath, registerIpc } from './ipc'
+import { applySecurity, disableSpellCheckDownloads } from './security'
+import { buildMenu, runMenuItem } from './menu'
+import { cancelActiveOpen, openPath, registerIpc, resetRendererCancels } from './ipc'
 import { ALLOWED_EXT } from './fileService'
-import { getWindowState, saveWindowStateSync, type WindowState } from './store'
+import {
+  flushStore,
+  getWindowState,
+  saveWindowStateSync,
+  type WindowState
+} from './store'
 import {
   APP_INDEX_URL,
   registerAppProtocolHandler,
   registerAppProtocolScheme
 } from './appProtocol'
-import { isTrustedIpcEvent } from './rendererTrust'
+import { allowDevRenderer, isTrustedIpcEvent } from './rendererTrust'
+import { PREVIEW_OFF_EXT } from '../shared/openFailure'
 import { UpdateManager, registerUpdateIpc } from './updateManager'
 
 const isDev = !app.isPackaged
@@ -24,8 +30,18 @@ const exitConfirmEnabled =
   (app.isPackaged || !!process.env['SSGKIMCHI_EXIT_CONFIRM']) &&
   !process.env['SSGKIMCHI_SKIP_EXIT_CONFIRM']
 
+// 자동 시험이 작업 중인 화면을 가리지 않도록 창을 화면 밖에 띄운다(개발 실행 전용).
+const offscreenTest = isDev && process.env['SSGKIMCHI_OFFSCREEN'] === '1'
+
+// 설치본은 ELECTRON_RENDERER_URL 이 있어도 신뢰하지 않는다.
+allowDevRenderer(app.isPackaged, process.env['ELECTRON_RENDERER_URL'])
+
 // app:// 스킴은 app ready 이전에 등록해야 한다.
 registerAppProtocolScheme()
+// electron-builder.yml 의 appId 와 같아야 설치된 바로가기와 작업 표시줄에서 한 앱으로 묶인다.
+app.setAppUserModelId('com.ssgkimchi.hangeulviewer')
+// 모든 세션에 걸리도록 첫 세션이 생기기 전에 등록한다.
+disableSpellCheckDownloads()
 
 let mainWindow: BrowserWindow | null = null
 let updateManager: UpdateManager | null = null
@@ -40,6 +56,7 @@ let rendererUnresponsive = false
 let unresponsiveTimer: ReturnType<typeof setTimeout> | null = null
 let recoveryAttempts: number[] = []
 const pendingFiles: string[] = []
+let storeFlushed = false
 
 function clearReadyTimer(): void {
   if (readyTimer) clearTimeout(readyTimer)
@@ -67,13 +84,17 @@ process.on('unhandledRejection', (reason) => {
   console.error('[main] unhandledRejection:', reason)
 })
 
-/** argv에서 지원 확장자의 실제 경로만 추출한다. 최종 정규파일 검증은 readDoc이 수행한다. */
+/** argv에서 앱이 다루는 확장자의 실제 경로만 추출한다. 최종 정규파일 검증은 readDoc이 수행한다. */
 function filesFromArgv(argv: string[]): string[] {
   const out: string[] = []
   for (const argument of argv.slice(1)) {
     if (argument.startsWith('-') || argument === '.') continue
     const lower = argument.toLowerCase()
-    if ([...ALLOWED_EXT].some((extension) => lower.endsWith(extension)) && existsSync(argument)) {
+    // PPTX 는 안내와 기본 프로그램으로 열기를 보여 주려고 받는다.
+    if (
+      [...ALLOWED_EXT, PREVIEW_OFF_EXT].some((extension) => lower.endsWith(extension)) &&
+      existsSync(argument)
+    ) {
       out.push(argument)
     }
   }
@@ -200,9 +221,14 @@ function createWindow(state: WindowState): void {
     minWidth: 760,
     minHeight: 480,
     show: false,
-    backgroundColor: '#1e1f22',
+    ...(offscreenTest ? { x: -20_000, y: -20_000, skipTaskbar: true, focusable: false, fullscreenable: false } : {}),
+    backgroundColor: '#faf9f4',
     title: '싹싹김치 한글뷰어',
-    autoHideMenuBar: false,
+    // 설치본은 실행 파일의 아이콘을 쓴다. 개발 실행만 파일에서 읽는다.
+    ...(isDev ? { icon: join(__dirname, '../../resources/icon.ico') } : {}),
+    // 제목줄은 화면이 그리고, 최소화·최대화·닫기는 Windows 가 그 위에 그린다. 값은 global.css 와 같다.
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#8bbcff', symbolColor: '#19181e', height: 52 },
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: true,
@@ -210,10 +236,15 @@ function createWindow(state: WindowState): void {
       nodeIntegration: false,
       webSecurity: true,
       allowRunningInsecureContent: false,
-      spellcheck: false
+      spellcheck: false,
+      backgroundThrottling: !offscreenTest
     }
   })
   mainWindow = win
+  // 예전 버전의 Chromium 창 배율이 세션에 남아 있어도 문서 배율과 섞이지 않게 한다.
+  win.webContents.setZoomFactor(1)
+  // Alt 를 눌러도 기본 메뉴 막대가 나타나지 않게 한다. 단축키는 그대로 동작한다.
+  win.setMenuBarVisibility(false)
   rendererReady = false
   exitConfirmed = false
   exitPromptPending = false
@@ -221,7 +252,9 @@ function createWindow(state: WindowState): void {
 
   if (state.maximized) win.maximize()
   win.once('ready-to-show', () => {
-    if (!win.isDestroyed()) win.show()
+    if (win.isDestroyed()) return
+    if (offscreenTest) win.showInactive()
+    else win.show()
   })
 
   win.on('close', (event) => {
@@ -345,8 +378,13 @@ if (!gotLock) {
     if (!isTrustedIpcEvent(event, () => mainWindow)) return
     rendererReady = true
     clearReadyTimer()
+    resetRendererCancels()
     flushPending()
     updateManager?.broadcastCurrent()
+  })
+
+  ipcMain.on('menu:run', (event, id: unknown) => {
+    if (mainWindow && isTrustedIpcEvent(event, () => mainWindow)) runMenuItem(mainWindow, id)
   })
 
   ipcMain.on('exit:cancel', (event) => {
@@ -361,12 +399,37 @@ if (!gotLock) {
     mainWindow?.destroy()
   })
 
-  app.on('before-quit', () => {
+  app.on('before-quit', (event) => {
+    // 승인된 종료(확인창·재시작 설치)가 아니면 창 X 와 같은 확인을 거친다.
+    const win = mainWindow
+    if (
+      exitConfirmEnabled &&
+      !shuttingDown &&
+      !exitConfirmed &&
+      rendererReady &&
+      win &&
+      !win.isDestroyed()
+    ) {
+      event.preventDefault()
+      win.close()
+      return
+    }
     shuttingDown = true
     updateManager?.dispose()
     cancelActiveOpen()
     clearReadyTimer()
     clearUnresponsiveTimer()
+  })
+
+  // 닫기 직전에 바꾼 설정·보던 위치가 저장되기 전에 프로세스가 끝나지 않게 한 번만 기다린다.
+  app.on('will-quit', (event) => {
+    if (storeFlushed) return
+    event.preventDefault()
+    void flushStore().finally(() => {
+      storeFlushed = true
+      // 이 이벤트 처리가 끝나기 전에 부르면 Electron 이 이미 종료 중이라며 무시해 앱이 남는다.
+      setImmediate(() => app.quit())
+    })
   })
 
   void app
@@ -414,6 +477,8 @@ if (!gotLock) {
 
       createWindow(await getWindowState())
       buildMenu(() => mainWindow, manager)
+      // 자동 네트워크 요청은 이것 하나뿐이다. 내려받기와 설치는 언제나 사용자가 누른다.
+      void manager.checkAtStart()
     })
     .catch((error: unknown) => {
       reportAsyncFailure('앱 초기화 실패', error)

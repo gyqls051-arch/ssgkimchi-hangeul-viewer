@@ -2,10 +2,14 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve, sep } from 'node:path'
 import {
+  FONT_LICENSE_PATH,
+  UI_FONT_LICENSE_PATH,
   FREEWARE_LICENSE_TEXT,
   NOTICE_PATH,
   REPO_ROOT,
+  LIBERATION,
   SBOM_PATH,
+  generateFontLicense,
   generateSbom,
   generateThirdPartyNotices,
   loadComplianceInventory
@@ -14,6 +18,7 @@ import {
 const REQUIRED_DOCUMENTS = [
   'LICENSE',
   NOTICE_PATH,
+  FONT_LICENSE_PATH,
   SBOM_PATH,
   'PRIVACY.md',
   'SUPPORT.md',
@@ -50,22 +55,32 @@ function checkGenerated(path, expected) {
   check(actual.equals(Buffer.from(expected, 'utf8')), `${path} is stale (generator byte comparison failed)`)
 }
 
-function checkReadme(readme, packageJson, lock) {
+// 배포 허락을 확인하지 못해 뺀 라이브러리와 그것만 쓰던 하위 의존성(오너 결정 2026-12-16)
+const REMOVED_PACKAGES = ['pptx-preview', 'echarts', 'zrender', 'uuid']
+
+function checkRemovedPackages(packageJson, lock) {
+  const declared = { ...packageJson.dependencies, ...packageJson.devDependencies, ...packageJson.overrides }
+  for (const name of REMOVED_PACKAGES) {
+    const locked = Object.keys(lock.packages ?? {}).some((path) => path.endsWith(`node_modules/${name}`))
+    check(!Object.hasOwn(declared, name) && !locked, `${name} must stay out of package.json and package-lock.json`)
+    check(!existsSync(resolve(REPO_ROOT, 'node_modules', name)), `${name} is still installed; run npm ci`)
+  }
+}
+
+function checkReadme(readme, packageJson) {
   const forbiddenClaims = [
     [/100\s*%\s*(?:오프라인|offline)/i, 'README must not claim 100% offline operation'],
     [/추가\s*정보\s*(?:→|->)\s*실행/i, 'README must not instruct users to bypass SmartScreen'],
     [/인쇄\s*\(\s*Ctrl\+P\s*\)/i, 'README must not advertise printing as a feature'],
-    [/\|[^\n]*pptx-preview[^\n]*\|\s*MIT\s*\|/i, 'README must not label pptx-preview as MIT']
+    [/^\|[^\n]*pptx/im, 'README must not list PPTX in the supported-format table']
   ]
   for (const [pattern, message] of forbiddenClaims) check(!pattern.test(readme), message)
 
-  const pptxLine = readme.split('\n').find((line) => line.includes('pptx-preview')) ?? ''
-  check(/\bISC\b/.test(pptxLine), 'README pptx-preview row must report ISC package metadata')
-  check(/법률.*(?:검토|승인)|(?:검토|승인).*법률/.test(pptxLine), 'README pptx-preview row must require legal review/approval')
+  check(/PPTX[^\n]*미리보기[^\n]*지원하지 않/i.test(readme), 'README must state that PPTX preview is unavailable')
   check(/로컬/.test(readme) && /업로드하지/.test(readme), 'README must use a scoped local-rendering/no-upload statement')
   check(/인쇄[^\n]*(?:미지원|지원하지|비활성화)/.test(readme), 'README must accurately state that printing is unavailable')
 
-  for (const document of ['LICENSE', NOTICE_PATH, SBOM_PATH, 'PRIVACY.md', 'SUPPORT.md', 'LEGAL_REVIEW.md']) {
+  for (const document of ['LICENSE', NOTICE_PATH, FONT_LICENSE_PATH, UI_FONT_LICENSE_PATH, SBOM_PATH, 'PRIVACY.md', 'SUPPORT.md', 'LEGAL_REVIEW.md']) {
     check(readme.includes(`](${document})`), `README must link to ${document}`)
   }
 
@@ -90,9 +105,6 @@ function checkReadme(readme, packageJson, lock) {
     )
     check(existsSync(absolute), `README has a broken local link: ${target}`)
   }
-
-  const pptxRecord = lock.packages?.['node_modules/pptx-preview']
-  check(pptxRecord?.license === 'ISC', 'package-lock pptx-preview metadata must still be ISC')
 }
 
 function checkSbom(sbom, inventory) {
@@ -104,7 +116,7 @@ function checkSbom(sbom, inventory) {
   const components = Array.isArray(sbom.components) ? sbom.components : []
   const dependencies = Array.isArray(sbom.dependencies) ? sbom.dependencies : []
   const refs = new Set([sbom.metadata?.component?.['bom-ref'], ...components.map((component) => component['bom-ref'])])
-  check(components.length === inventory.packages.length + inventory.assets.length, 'SBOM component count does not match the generated inventory')
+  check(components.length === inventory.packages.length + inventory.assets.length + inventory.rhwpCrates.crates.length, 'SBOM component count does not match the generated inventory')
 
   const npmComponents = components.filter((component) =>
     component.properties?.some((property) => property.name === 'ssgkimchi:inventory:package-path')
@@ -157,7 +169,11 @@ try {
 
   const inventory = loadComplianceInventory()
   checkGenerated(NOTICE_PATH, generateThirdPartyNotices(inventory))
+  checkGenerated(FONT_LICENSE_PATH, generateFontLicense(inventory))
   checkGenerated(SBOM_PATH, generateSbom(inventory))
+
+  const apiSource = readRepositoryText('src/preload/api.ts')
+  check(apiSource.includes(`'${LIBERATION.sourceUrl}'`), 'the app font-source button must open the reviewed source archive')
 
   const license = readRepositoryText('LICENSE')
   check(license === FREEWARE_LICENSE_TEXT, 'LICENSE must be the approved 싹싹김치 freeware text for Copyright (c) 2026 싹싹김치')
@@ -165,11 +181,13 @@ try {
   const packageJson = JSON.parse(readRepositoryText('package.json'))
   const lock = JSON.parse(readRepositoryText('package-lock.json'))
   const readme = readRepositoryText('README.md')
-  checkReadme(readme, packageJson, lock)
+  checkReadme(readme, packageJson)
+  checkRemovedPackages(packageJson, lock)
 
   const privacy = readRepositoryText('PRIVACY.md')
   check(privacy.includes('recent-files.json'), 'PRIVACY.md must disclose recent-files.json')
   check(privacy.includes('window-state.json'), 'PRIVACY.md must disclose window-state.json')
+  check(privacy.includes('settings.json'), 'PRIVACY.md must disclose settings.json')
   check(privacy.includes('update-install-pending.json'), 'PRIVACY.md must disclose update-install-pending.json')
   check(privacy.includes('https://github.com/gyqls051-arch/ssgkimchi-hangeul-viewer/issues'), 'PRIVACY.md must use GitHub Issues as the proposed contact')
   check(!/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/.test(privacy), 'PRIVACY.md must not invent an email contact')
@@ -185,23 +203,20 @@ try {
 
   const legalReview = readRepositoryText('LEGAL_REVIEW.md')
   check(/외부/.test(legalReview) && /권리자/.test(legalReview) && /법률.*승인/.test(legalReview), 'LEGAL_REVIEW.md must state that rights-holder/legal approval remains external')
-  check(/pptx-preview/.test(legalReview) && /ISC/.test(legalReview), 'LEGAL_REVIEW.md must track pptx-preview ISC provenance review')
+  check(/pptx-preview/.test(legalReview) && /오너 결정[^\n]*2026-12-16/.test(legalReview), 'LEGAL_REVIEW.md must record the dated owner decision on pptx-preview')
+  check(/Liberation/.test(legalReview) && /GPL/.test(legalReview), 'LEGAL_REVIEW.md must track the Liberation GPL source question')
   check(/rhwp_bg\.wasm|WASM/.test(legalReview), 'LEGAL_REVIEW.md must track @rhwp WASM scope limits')
 
   const notices = readRepositoryText(NOTICE_PATH)
-  const pptxNoticeComponent = inventory.byPath.get('node_modules/pptx-preview')
-  check(Boolean(pptxNoticeComponent), 'compliance inventory must include pptx-preview')
   const noticeMarkers = [
     'PDF.JS FOXIT STANDARD FONT LICENSE',
     'PDF.JS LIBERATION SANS FONT LICENSE',
+    'APPLICATION INTERFACE FONT LICENSE (PRETENDARD)',
     'LICENSES.chromium.html',
-    '@RHWP/CORE WEBASSEMBLY SCOPE DISCLOSURE'
+    '@RHWP/CORE WEBASSEMBLY SCOPE DISCLOSURE',
+    LIBERATION.copyright,
+    LIBERATION.sourceUrl
   ]
-  if (pptxNoticeComponent) {
-    noticeMarkers.push(
-      `${pptxNoticeComponent.name}@${pptxNoticeComponent.version} declares ${pptxNoticeComponent.license} in package metadata.`
-    )
-  }
   for (const marker of noticeMarkers) {
     check(notices.includes(marker), `${NOTICE_PATH} is missing required disclosure: ${marker}`)
   }

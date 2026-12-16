@@ -3,7 +3,7 @@
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: var(--bg-stage);
+  background: var(--paper);
 }
 
 .xlsx-host {
@@ -78,103 +78,60 @@
 .xlsx-tabs {
   flex: 0 0 auto;
   display: flex;
-  gap: 2px;
-  padding: 4px 8px;
-  background: var(--bg-elev);
-  border-top: 1px solid var(--border);
+  gap: 4px;
+  padding: 7px 24px;
+  background: var(--paper);
+  border-top: 1px solid var(--line);
   overflow-x: auto;
 }
 .xlsx-tab {
-  font: inherit;
-  font-size: 13px;
-  color: var(--text-dim);
+  flex: none;
+  min-height: 34px;
+  padding: 0 15px;
+  color: var(--mute);
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 5px 5px 0 0;
-  padding: 5px 12px;
-  cursor: pointer;
+  border: 0;
+  border-radius: 99px;
+  font-size: 15px;
+  font-weight: 710;
   white-space: nowrap;
+  cursor: pointer;
 }
 .xlsx-tab:hover {
-  background: var(--bg-stage);
-  color: var(--text);
+  background: #19181e14;
+  color: var(--ink);
 }
-.xlsx-tab--active {
-  background: var(--bg-stage);
-  color: var(--text);
-  border-color: var(--border);
-  border-bottom-color: var(--bg-stage);
-}
-
-/* ── Status ──────────────────────────────── */
-.xlsx-status {
-  margin: auto;
-  padding: 40px;
-  color: var(--text-dim);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  text-align: center;
-}
-.xlsx-status__icon {
-  font-size: 40px;
-}
-.xlsx-status--error {
-  color: var(--text);
-}
-
-.xlsx-windowbar {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 38px;
-  padding: 5px 10px;
-  color: var(--text-dim);
-  background: var(--bg-elev);
-  border-bottom: 1px solid var(--border);
-  font-size: 12px;
-  flex-wrap: wrap;
-}
-.xlsx-windowbar__actions {
-  margin-left: auto;
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-.xlsx-windowbar button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-
-.xlsx-host--empty {
-  display: flex;
-  color: var(--text);
-  background: var(--bg-stage);
-}
-
 .xlsx-tab[aria-selected='true'] {
-  background: var(--bg-stage);
-  color: var(--text);
-  border-color: var(--control-border);
-  border-bottom-color: var(--bg-stage);
-}
-
-.xlsx-status--inline {
-  flex: 0 0 auto;
-  flex-direction: row;
-  justify-content: center;
-  margin: 0;
-  padding: 8px 12px;
-  color: #fff1d6;
-  background: #5b3412;
-  border-bottom: 1px solid var(--control-border);
+  color: #fff;
+  background: var(--ink);
 }
 
 .xlsx-windowbar__status {
   display: flex;
-  gap: 12px;
+  gap: 2px 12px;
   flex-wrap: wrap;
+  font-size: 14px;
+  color: var(--mute);
+}
+
+.xlsx-host--empty {
+  display: flex;
+  background: var(--paper);
+}
+
+/* 시트를 보는 중에 난 오류 한 줄 */
+.xlsx-status--inline {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 24px;
+  color: var(--error);
+  background: var(--error-soft);
+}
+.xlsx-status--inline .doc-status__detail {
+  width: auto;
+  max-width: 50%;
+  margin: 0;
 }

@@ -3,6 +3,7 @@ import { TextLayer } from 'pdfjs-dist'
 import type { PDFDocumentProxy, PDFPageProxy, PageViewport } from 'pdfjs-dist'
 import { createLogger } from '../../lib/logger'
 import { useInView } from '../../lib/useInView'
+import type { PageSize } from './pageSizes'
 
 const log = createLogger('pdf')
 type RenderTask = ReturnType<PDFPageProxy['render']>
@@ -38,8 +39,8 @@ export interface LazyCanvas {
   linkLayerRef: React.RefObject<HTMLDivElement | null>
   /** 화면에 근접해 렌더가 시작되었는지 */
   visible: boolean
-  /** 렌더 완료된 논리 크기(px) */
-  size: { w: number; h: number } | null
+  /** 그린 쪽의 배율 1 크기 */
+  size: PageSize | null
 }
 
 export interface LazyCanvasOptions {
@@ -69,7 +70,7 @@ export function useLazyPageCanvas(
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const textLayerRef = useRef<HTMLDivElement | null>(null)
   const linkLayerRef = useRef<HTMLDivElement | null>(null)
-  const [size, setSize] = useState<{ w: number; h: number } | null>(null)
+  const [size, setSize] = useState<PageSize | null>(null)
   const { inView, setRef } = useInView(options?.onVisible, options?.rootMargin)
   const wantTextLayer = options?.textLayer ?? false
   const wantLinkLayer = options?.linkLayer ?? false
@@ -100,7 +101,7 @@ export function useLazyPageCanvas(
         canvas.style.width = `${Math.floor(viewport.width)}px`
         canvas.style.height = `${Math.floor(viewport.height)}px`
         renderedCanvas = canvas
-        setSize({ w: viewport.width, h: viewport.height })
+        setSize({ w: viewport.width / viewport.scale, h: viewport.height / viewport.scale })
 
         task = page.render({
           canvasContext: ctx,

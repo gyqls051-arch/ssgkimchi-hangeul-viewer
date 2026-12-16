@@ -13,12 +13,37 @@ import { fileURLToPath } from 'node:url'
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 export const NOTICE_PATH = 'THIRD_PARTY_NOTICES.txt'
 export const SBOM_PATH = 'sbom.cdx.json'
+export const FONT_LICENSE_PATH = 'LIBERATION_FONTS_LICENSE.txt'
+export const UI_FONT_LICENSE_PATH = 'PRETENDARD_FONT_LICENSE.txt'
+
+/**
+ * PDF.js 에 들어 있는 Liberation Sans 의 출처. 네 글꼴의 이름표에 적힌 값과 대조하며, 다르면 생성이 실패한다.
+ * 소스는 2026-12-16 에 확인했다: 이 커밋의 SFD 수정 시각이 네 TTF 의 수정 시각과 초까지 같고,
+ * 글리프 목록·문자표·글자 폭도 같다. 1.07.4 공식 묶음은 이보다 조금 앞선 커밋이다.
+ */
+export const LIBERATION = Object.freeze({
+  version: 'Version 1.07.4',
+  copyright:
+    'Copyright (c) 2007 Red Hat, Inc. All rights reserved. LIBERATION is a trademark of Red Hat, Inc.',
+  commit: 'b72da688058b451a9aef8baf0fc1d4ddc49060e5',
+  sourceUrl:
+    'https://github.com/liberationfonts/liberation-1.7-fonts/archive/b72da688058b451a9aef8baf0fc1d4ddc49060e5.tar.gz',
+  /** 위 주소에서 받은 묶음. 릴리스마다 설치 파일과 함께 올리며, 크기나 해시가 다르면 게시하지 않는다. */
+  sourceFile: 'liberation-1.7-fonts-b72da688058b451a9aef8baf0fc1d4ddc49060e5.tar.gz',
+  sourceSize: 2946383,
+  sourceSha256: 'ad2a32a3b44777dd08ae0b5479fa7d7febfcf93d1cc17deb69a731db07eac941',
+  releasesUrl: 'https://github.com/gyqls051-arch/ssgkimchi-hangeul-viewer/releases',
+  repositoryUrl: 'https://github.com/liberationfonts/liberation-1.7-fonts',
+  officialSourceUrl:
+    'https://src.fedoraproject.org/repo/pkgs/liberation-fonts/liberation-fonts-1.07.4.tar.gz/29e1482c6e568503138f7420597e635d/liberation-fonts-1.07.4.tar.gz'
+})
 
 const LOCK_PATH = 'package-lock.json'
+const UI_FONT_PATH = 'src/renderer/src/assets/fonts/PretendardVariable.woff2'
 const ELECTRON_PACKAGE_PATH = 'node_modules/electron'
 const PDFJS_PACKAGE_PATH = 'node_modules/pdfjs-dist'
-const PPTX_PACKAGE_PATH = 'node_modules/pptx-preview'
 const RHWP_PACKAGE_PATH = 'node_modules/@rhwp/core'
+const RHWP_CRATES_PATH = 'compliance/rhwp-core-crates.json'
 const LICENSE_FILE_PATTERN = /^(?:licen[cs]e|copying|notice)(?:$|[._-])/i
 
 const ASSET_REFS = Object.freeze({
@@ -26,6 +51,7 @@ const ASSET_REFS = Object.freeze({
   foxitFonts: 'asset:pdfjs:foxit-standard-fonts',
   liberationFonts: 'asset:pdfjs:liberation-sans-fonts',
   cmaps: 'asset:pdfjs:adobe-cmaps',
+  uiFont: 'asset:app:pretendard-variable',
   rhwpWasm: 'asset:rhwp:rhwp-bg-wasm'
 })
 
@@ -334,7 +360,7 @@ function parseIntegrity(integrity) {
     const bytes = Buffer.from(match[2], 'base64')
     if (bytes.length === 0) continue
     return {
-      algorithm: match[1].toUpperCase().replace('SHA', 'SHA-'),
+      alg: match[1].toUpperCase().replace('SHA', 'SHA-'),
       content: bytes.toString('hex').toUpperCase()
     }
   }
@@ -367,6 +393,61 @@ function extractRhwpCrateTable(readme) {
   return table.join('\n')
 }
 
+/** TTF 이름표(name)에서 Windows 영어 항목을 읽는다. 0 = 저작권, 5 = 버전. */
+export function readFontName(font, nameId) {
+  const tables = font.readUInt16BE(4)
+  for (let index = 0; index < tables; index += 1) {
+    const entry = 12 + index * 16
+    if (font.toString('latin1', entry, entry + 4) !== 'name') continue
+    const table = font.readUInt32BE(entry + 8)
+    const strings = table + font.readUInt16BE(table + 4)
+    for (let item = 0; item < font.readUInt16BE(table + 2); item += 1) {
+      const record = table + 6 + item * 12
+      if (font.readUInt16BE(record) !== 3 || font.readUInt16BE(record + 6) !== nameId) continue
+      const start = strings + font.readUInt16BE(record + 10)
+      return Buffer.from(font.subarray(start, start + font.readUInt16BE(record + 8)))
+        .swap16()
+        .toString('utf16le')
+    }
+  }
+  return null
+}
+
+function loadLiberationFonts(paths) {
+  return paths.map((path) => {
+    const font = readRequiredBuffer(path)
+    if (
+      readFontName(font, 5) !== LIBERATION.version ||
+      readFontName(font, 0) !== LIBERATION.copyright
+    ) {
+      fail(`${path} is not the reviewed Liberation Sans ${LIBERATION.version}; find its matching source first`)
+    }
+    return { name: posix.basename(path), sha256: sha256(font) }
+  })
+}
+
+/** scripts/collect-rhwp-crates.mjs 가 모아 커밋한 크레이트 증빙. 설치된 WASM 과 다르면 쓰지 않는다. */
+function loadRhwpCrates(rhwpVersion, wasmSha256) {
+  const evidence = readJson(RHWP_CRATES_PATH)
+  if (evidence.package !== `@rhwp/core@${rhwpVersion}` || evidence.wasmSha256 !== wasmSha256) {
+    fail(`${RHWP_CRATES_PATH} does not match the installed @rhwp/core; run node scripts/collect-rhwp-crates.mjs`)
+  }
+  for (const crate of evidence.crates) {
+    if (!crate.license || crate.licenseFiles.length === 0) fail(`crate license evidence is missing: ${crate.name}`)
+    for (const file of crate.licenseFiles) {
+      const text = evidence.licenseTexts[file.sha256]
+      if (typeof text !== 'string' || sha256(Buffer.from(text, 'utf8')) !== file.sha256) {
+        fail(`crate license text is missing or altered: ${crate.name}/${file.name}`)
+      }
+    }
+  }
+  return evidence
+}
+
+function cratePurl(crate) {
+  return `pkg:cargo/${crate.name}@${crate.version}`
+}
+
 function deterministicUuid(hexDigest) {
   const bytes = Buffer.from(hexDigest.slice(0, 32), 'hex')
   bytes[6] = (bytes[6] & 0x0f) | 0x50
@@ -396,6 +477,7 @@ function loadAssets(pdfjsVersion, rhwpVersion, electronVersion) {
   const foxitLicense = readRequiredText(foxitLicensePath)
   const liberationLicense = readRequiredText(liberationLicensePath)
   const cmapLicense = readRequiredText(cmapLicensePath)
+  const uiFontLicense = readRequiredText(UI_FONT_LICENSE_PATH)
   const rhwpWasm = readRequiredBuffer(rhwpWasmPath)
   const rhwpReadme = readRequiredText(rhwpReadmePath)
   // 존재 검증만 한다. LICENSES.chromium.html 은 Electron dist 플랫폼 빌드마다
@@ -435,11 +517,14 @@ function loadAssets(pdfjsVersion, rhwpVersion, electronVersion) {
       bomRef: ASSET_REFS.liberationFonts,
       type: 'file',
       name: 'PDF.js Liberation Sans standard fonts',
-      version: pdfjsVersion,
+      version: '1.07.4',
+      copyright: LIBERATION.copyright,
+      sourceUrl: LIBERATION.sourceUrl,
+      fonts: loadLiberationFonts(liberationFiles),
       ownerPath: PDFJS_PACKAGE_PATH,
       hash: hashFiles(liberationFiles),
       hashScope: `${liberationFiles.length} Liberation Sans .ttf files`,
-      licenseName: 'Liberation Font Software license agreement',
+      licenseName: 'Liberation Fonts license (GPL-2.0 with font exceptions)',
       licensePath: liberationLicensePath,
       licenseSha256: sha256(Buffer.from(liberationLicense, 'utf8')),
       licenseText: liberationLicense
@@ -459,6 +544,22 @@ function loadAssets(pdfjsVersion, rhwpVersion, electronVersion) {
       licenseText: cmapLicense
     },
     {
+      key: 'uiFont',
+      bomRef: ASSET_REFS.uiFont,
+      type: 'file',
+      name: 'Pretendard Variable (application interface font)',
+      version: '1.3.9',
+      copyright: 'Copyright (c) 2021, Kil Hyung-jin (https://github.com/orioncactus/pretendard)',
+      // npm 패키지가 아니라 저장소에 넣은 파일이다. SBOM 에서는 앱이 직접 물고 있다
+      ownerPath: '',
+      hash: sha256(readRequiredBuffer(UI_FONT_PATH)),
+      hashScope: 'PretendardVariable.woff2',
+      licenseName: 'SIL Open Font License 1.1',
+      licensePath: UI_FONT_LICENSE_PATH,
+      licenseSha256: sha256(Buffer.from(uiFontLicense, 'utf8')),
+      licenseText: uiFontLicense
+    },
+    {
       key: 'rhwpWasm',
       bomRef: ASSET_REFS.rhwpWasm,
       type: 'file',
@@ -473,7 +574,7 @@ function loadAssets(pdfjsVersion, rhwpVersion, electronVersion) {
       readmeSha256: sha256(Buffer.from(rhwpReadme, 'utf8')),
       crateTable: extractRhwpCrateTable(rhwpReadme),
       scopeNote:
-        'The npm lockfile identifies @rhwp/core but does not enumerate Rust crates compiled into the WASM. The local package has no crate-level THIRD_PARTY_LICENSES file.'
+        'Crates come from the Cargo.lock of the npm release commit. The list is a conservative superset that also contains build-time crates; only crates marked "confirmed in WASM" were observed as path strings inside the binary.'
     }
   ]
 }
@@ -623,6 +724,7 @@ export function loadComplianceInventory() {
     fail('required PDF.js, @rhwp/core, or Electron component is outside the compliance inventory')
   }
   const assets = loadAssets(pdfjs.version, rhwp.version, electron.version)
+  const rhwpCrates = loadRhwpCrates(rhwp.version, assets.find((asset) => asset.key === 'rhwpWasm').hash)
 
   const fingerprint = sha256(
     Buffer.from(
@@ -640,7 +742,10 @@ export function loadComplianceInventory() {
           noticeSha256: asset.noticeSha256 ?? null,
           licenseSha256: asset.licenseSha256 ?? null,
           readmeSha256: asset.readmeSha256 ?? null
-        }))
+        })),
+        rhwpCratesSha256: sha256(Buffer.from(readRequiredText(RHWP_CRATES_PATH), 'utf8')),
+        liberationSource: LIBERATION.sourceUrl,
+        liberationSourceSha256: LIBERATION.sourceSha256
       }),
       'utf8'
     )
@@ -658,6 +763,7 @@ export function loadComplianceInventory() {
     packages: packageEntries,
     byPath,
     assets,
+    rhwpCrates,
     productionDirectPaths: production.directPaths,
     unresolved: production.unresolved,
     fingerprint,
@@ -672,6 +778,8 @@ function renderAssetLicense(lines, title, asset) {
   lines.push(`Component: ${asset.name} (${asset.version})`)
   lines.push(`Asset digest (SHA-256): ${asset.hash}`)
   lines.push(`Digest scope: ${asset.hashScope}`)
+  if (asset.copyright) lines.push(asset.copyright)
+  if (asset.sourceUrl) lines.push(`Corresponding source: ${asset.sourceUrl} (details: ${FONT_LICENSE_PATH})`)
   lines.push(`License source: ${asset.licensePath}`)
   lines.push(`License text SHA-256: ${asset.licenseSha256}`)
   lines.push('')
@@ -681,14 +789,59 @@ function renderAssetLicense(lines, title, asset) {
   lines.push('')
 }
 
-export function generateThirdPartyNotices(inventory = loadComplianceInventory()) {
-  const pptx = inventory.byPath.get(PPTX_PACKAGE_PATH)
-  if (!pptx) fail('pptx-preview is outside the compliance inventory')
-  const pptxLicenseStatus =
-    pptx.licenseFiles.length === 0
-      ? 'The installed package has no LICENSE/COPYING/NOTICE file at its package root.'
-      : `Installed package license files: ${pptx.licenseFiles.map((file) => file.path).join(', ')}.`
+/** 앱과 함께 배포하고 프로그램 정보 창에서 보여 주는 Liberation Sans 전용 고지 */
+export function generateFontLicense(inventory = loadComplianceInventory()) {
+  const liberation = inventory.assets.find((asset) => asset.key === 'liberationFonts')
+  const width = Math.max(...liberation.fonts.map((font) => font.name.length))
+  return [
+    'LIBERATION SANS 글꼴 라이선스와 소스 안내',
+    '',
+    '자동으로 만든 파일입니다. 다시 만들기: node scripts/generate-third-party-notices.mjs',
+    '',
+    '1. 들어 있는 글꼴',
+    '',
+    '글꼴이 들어 있지 않은 PDF 를 보여 줄 때 쓰는 대체 글꼴입니다. PDF.js 가 배포한 파일을 고치지 않고 넣었습니다.',
+    '',
+    `글꼴 안에 적힌 버전: ${LIBERATION.version}`,
+    `글꼴 안에 적힌 저작권: ${LIBERATION.copyright}`,
+    '',
+    '파일 (SHA-256):',
+    ...liberation.fonts.map((font) => `  ${font.name.padEnd(width)}  ${font.sha256}`),
+    '',
+    '2. 이용 조건',
+    '',
+    'GNU General Public License 버전 2 에 두 가지 특별 조항(원문에서는 예외)을 더한 조건입니다. 아래 3항 뒤에 전문이 있습니다.',
+    '  (a) 이 글꼴을 문서에 넣었다는 이유만으로 그 문서가 GPL 의 적용을 받지는 않습니다.',
+    '  (b) 글꼴을 물리적인 제품에 넣어 배포하면, 받는 사람이 소스를 보고 고쳐 같은 제품에 다시 설치할 수 있어야 합니다.',
+    '위 두 줄은 내용을 짧게 옮긴 것이며, 효력은 영어 원문에 있습니다.',
+    '이 조건은 글꼴 네 개에만 적용되며 앱의 나머지 부분에는 각자의 조건이 적용됩니다.',
+    '',
+    '3. 글꼴 소스',
+    '',
+    '들어 있는 글꼴과 짝이 맞는 소스(FontForge SFD 와 빌드 스크립트):',
+    `  ${LIBERATION.sourceUrl}`,
+    `  저장소: ${LIBERATION.repositoryUrl}`,
+    `  커밋:   ${LIBERATION.commit}`,
+    '',
+    '같은 소스 묶음을 이 앱의 릴리스 페이지에도 설치 파일과 함께 올립니다(v0.2.2 까지의 릴리스에는 없습니다):',
+    `  ${LIBERATION.releasesUrl}`,
+    `  파일:    ${LIBERATION.sourceFile}`,
+    `  크기:    ${LIBERATION.sourceSize} 바이트`,
+    `  SHA-256: ${LIBERATION.sourceSha256}`,
+    '',
+    '1.07.4 공식 소스 묶음(위 커밋보다 조금 앞선 판):',
+    `  ${LIBERATION.officialSourceUrl}`,
+    '',
+    '첫 번째와 마지막 주소는 글꼴 제작 프로젝트와 Fedora 가 운영하는 곳입니다.',
+    '',
+    `----- 라이선스 전문 시작 (${liberation.licensePath}) -----`,
+    textBlock(liberation.licenseText),
+    '----- 라이선스 전문 끝 -----',
+    ''
+  ].join('\n')
+}
 
+export function generateThirdPartyNotices(inventory = loadComplianceInventory()) {
   const lines = [
     'THIRD-PARTY SOFTWARE NOTICES',
     '',
@@ -714,16 +867,9 @@ export function generateThirdPartyNotices(inventory = loadComplianceInventory())
     'below is the authoritative Chromium third-party notice set.',
     '',
     'The application bundles @rhwp/core/rhwp_bg.wasm. package-lock.json describes the npm',
-    'wrapper but cannot enumerate Rust crates compiled into that binary. The installed npm',
-    'package does not contain the linked crate-level THIRD_PARTY_LICENSES file. The informative',
-    'crate families from its local README are reproduced below, but exact crate versions and',
-    'complete crate license texts require a version-bound upstream inventory and legal review.',
-    '',
-    `${pptx.name}@${pptx.version} declares ${pptx.license} in package metadata.`,
-    pptxLicenseStatus,
-    'The generated package section reproduces locally available license text and does not',
-    'invent absent grant or copyright text. Redistribution terms and provenance require',
-    'legal approval.',
+    'wrapper but cannot enumerate Rust crates compiled into that binary, so exact crate versions',
+    `and license texts were collected from the npm release commit (see ${RHWP_CRATES_PATH})`,
+    'and are reproduced below.',
     '',
     'Platform-constrained optional package records use lockfile license metadata and integrity',
     'only; their host-dependent extracted license files are intentionally not embedded so',
@@ -738,7 +884,8 @@ export function generateThirdPartyNotices(inventory = loadComplianceInventory())
   const foxit = inventory.assets.find((asset) => asset.key === 'foxitFonts')
   const liberation = inventory.assets.find((asset) => asset.key === 'liberationFonts')
   const cmaps = inventory.assets.find((asset) => asset.key === 'cmaps')
-  if (!chromium || !rhwpWasm || !foxit || !liberation || !cmaps) {
+  const uiFont = inventory.assets.find((asset) => asset.key === 'uiFont')
+  if (!chromium || !rhwpWasm || !foxit || !liberation || !cmaps || !uiFont) {
     fail('special compliance assets are incomplete')
   }
 
@@ -766,9 +913,29 @@ export function generateThirdPartyNotices(inventory = loadComplianceInventory())
   lines.push(rhwpWasm.crateTable)
   lines.push('')
 
+  const { rhwpCrates } = inventory
+  const confirmed = rhwpCrates.crates.filter((crate) => crate.foundInWasm).length
+  lines.push(`Source commit: ${rhwpCrates.sourceRepository}/tree/${rhwpCrates.sourceCommit}`)
+  lines.push(`Cargo.lock SHA-256: ${rhwpCrates.cargoLockSha256}`)
+  lines.push(`Crates: ${rhwpCrates.crates.length} (${confirmed} confirmed in WASM)`)
+  lines.push('')
+  for (const crate of rhwpCrates.crates) {
+    lines.push(`${crate.name}@${crate.version} — ${crate.license}${crate.foundInWasm ? ' [confirmed in WASM]' : ''}`)
+    for (const file of crate.licenseFiles) lines.push(`    ${file.name}: text ${file.sha256.slice(0, 16)}`)
+  }
+  lines.push('')
+  // 같은 원문을 여러 크레이트가 공유하므로 해시로 묶어 한 번씩만 싣는다.
+  for (const [digest, text] of Object.entries(rhwpCrates.licenseTexts)) {
+    lines.push(`----- BEGIN crate license text ${digest.slice(0, 16)} -----`)
+    lines.push(textBlock(text))
+    lines.push(`----- END crate license text ${digest.slice(0, 16)} -----`)
+    lines.push('')
+  }
+
   renderAssetLicense(lines, 'PDF.JS FOXIT STANDARD FONT LICENSE', foxit)
   renderAssetLicense(lines, 'PDF.JS LIBERATION SANS FONT LICENSE', liberation)
   renderAssetLicense(lines, 'PDF.JS ADOBE CMAP LICENSE', cmaps)
+  renderAssetLicense(lines, 'APPLICATION INTERFACE FONT LICENSE (PRETENDARD)', uiFont)
 
   lines.push('='.repeat(78))
   lines.push(`NPM COMPONENT NOTICES (${inventory.packages.length} conservative components)`)
@@ -867,11 +1034,13 @@ function assetComponent(asset) {
     version: asset.version,
     licenses: [{ license: { name: asset.licenseName } }],
     properties: [
-      { name: 'ssgkimchi:inventory:owner-package-path', value: asset.ownerPath }
+      { name: 'ssgkimchi:inventory:owner-package-path', value: asset.ownerPath || 'application' }
     ]
   }
+  if (asset.copyright) component.copyright = asset.copyright
+  if (asset.sourceUrl) component.externalReferences = [{ type: 'source-distribution', url: asset.sourceUrl }]
   if (asset.hash) {
-    component.hashes = [{ algorithm: 'SHA-256', content: asset.hash.toUpperCase() }]
+    component.hashes = [{ alg: 'SHA-256', content: asset.hash.toUpperCase() }]
     component.properties.push({ name: 'ssgkimchi:hash:scope', value: asset.hashScope })
   }
   if (asset.noticePath) {
@@ -893,10 +1062,25 @@ function assetComponent(asset) {
   return component
 }
 
+function crateComponent(crate) {
+  return {
+    type: 'library',
+    'bom-ref': cratePurl(crate),
+    name: crate.name,
+    version: crate.version,
+    purl: cratePurl(crate),
+    hashes: [{ alg: 'SHA-256', content: crate.crateSha256.toUpperCase() }],
+    // crates.io 의 옛 표기 "MIT/Apache-2.0" 은 SPDX 로 OR 를 뜻한다.
+    licenses: licenseChoice(crate.license.replace(/\s*\/\s*/g, ' OR ')),
+    properties: [{ name: 'ssgkimchi:rhwp:confirmed-in-wasm', value: String(crate.foundInWasm) }]
+  }
+}
+
 export function generateSbom(inventory = loadComplianceInventory()) {
   const components = [
     ...inventory.packages.map(packageComponent),
-    ...inventory.assets.map(assetComponent)
+    ...inventory.assets.map(assetComponent),
+    ...inventory.rhwpCrates.crates.map(crateComponent)
   ].sort((left, right) => compareText(left['bom-ref'], right['bom-ref']))
 
   const ownerAssets = new Map()
@@ -911,7 +1095,7 @@ export function generateSbom(inventory = loadComplianceInventory()) {
     .filter(Boolean)
   const electronRef = inventory.byPath.get(ELECTRON_PACKAGE_PATH)?.bomRef
   if (!electronRef) fail('Electron SBOM reference is missing')
-  directRefs.push(electronRef)
+  directRefs.push(electronRef, ...(ownerAssets.get('') ?? []))
 
   const dependencies = [
     {
@@ -925,7 +1109,11 @@ export function generateSbom(inventory = loadComplianceInventory()) {
         ...(ownerAssets.get(entry.packagePath) ?? [])
       ].sort()
     })),
-    ...inventory.assets.map((asset) => ({ ref: asset.bomRef, dependsOn: [] }))
+    ...inventory.assets.map((asset) => ({
+      ref: asset.bomRef,
+      dependsOn: asset.key === 'rhwpWasm' ? inventory.rhwpCrates.crates.map(cratePurl).sort() : []
+    })),
+    ...inventory.rhwpCrates.crates.map((crate) => ({ ref: cratePurl(crate), dependsOn: [] }))
   ].sort((left, right) => compareText(left.ref, right.ref))
 
   const bom = {
@@ -951,7 +1139,7 @@ export function generateSbom(inventory = loadComplianceInventory()) {
         version: inventory.root.version,
         purl: inventory.root.purl,
         copyright: 'Copyright (c) 2026 싹싹김치',
-        licenses: [{ license: { id: 'MIT' } }]
+        licenses: [{ license: { name: '싹싹김치 프리웨어 라이선스 (see LICENSE)' } }]
       },
       properties: [
         { name: 'ssgkimchi:generator:deterministic', value: 'true' },
@@ -967,12 +1155,12 @@ export function generateSbom(inventory = loadComplianceInventory()) {
         {
           name: 'ssgkimchi:inventory:scope-limitation:chromium',
           value:
-            'Chromium internal components are not expanded; consult the hashed Electron LICENSES.chromium.html notice.'
+            'Chromium internal components are not expanded; consult the Electron LICENSES.chromium.html notice.'
         },
         {
           name: 'ssgkimchi:inventory:scope-limitation:rhwp-wasm',
           value:
-            'Rust crates compiled into @rhwp/core WASM are not enumerated by npm metadata; obtain a version-bound upstream crate inventory.'
+            'Rust crates are taken from the Cargo.lock of the npm release commit as a conservative superset; ssgkimchi:rhwp:confirmed-in-wasm marks the crates observed inside the binary.'
         },
         {
           name: 'ssgkimchi:inventory:scope-limitation:artifact',

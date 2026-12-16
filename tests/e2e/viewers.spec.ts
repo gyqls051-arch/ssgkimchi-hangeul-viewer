@@ -44,10 +44,7 @@ test.describe('포맷별 렌더링 (prod app:// 경로)', () => {
     const app = await launchWith(fixture('sample.docx'))
     try {
       const win = await app.firstWindow()
-      await win.waitForFunction(() => {
-        const w = document.querySelector('.docx-host .docx-wrapper')
-        return !!w && w.children.length > 0
-      })
+      await win.waitForSelector('.docx-host .docx-wrapper > *')
     } finally {
       await app.close()
     }
@@ -59,19 +56,6 @@ test.describe('포맷별 렌더링 (prod app:// 경로)', () => {
       const win = await app.firstWindow()
       await win.waitForSelector('.xlsx-host table')
       expect(await win.locator('.xlsx-host table tr').count()).toBeGreaterThan(0)
-    } finally {
-      await app.close()
-    }
-  })
-
-  test('PPTX → 슬라이드가 렌더된다', async () => {
-    const app = await launchWith(fixture('sample.pptx'))
-    try {
-      const win = await app.firstWindow()
-      await win.waitForSelector('.pptx-host')
-      await win.waitForFunction(
-        () => document.querySelectorAll('.pptx-host > *').length > 0
-      )
     } finally {
       await app.close()
     }

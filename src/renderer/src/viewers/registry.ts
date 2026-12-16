@@ -3,8 +3,7 @@ import type { FormatId, ViewerEntry } from './types'
 
 /**
  * 포맷 레지스트리.
- * Phase 0에서는 모든 포맷이 Placeholder로 연결되어 있다.
- * 각 Phase에서 해당 포맷의 `load`만 실제 뷰어 모듈로 교체하면 된다.
+ * 어느 항목에도 맞지 않는 파일은 Placeholder(열 수 없음 안내)로 간다.
  */
 const placeholder = () => import('./Placeholder')
 
@@ -34,12 +33,6 @@ export const REGISTRY: ViewerEntry[] = [
     label: 'Excel',
     extensions: ['.xlsx'],
     load: () => import('./xlsx/XlsxViewer')
-  },
-  {
-    id: 'pptx',
-    label: 'PowerPoint',
-    extensions: ['.pptx'],
-    load: () => import('./pptx/PptxViewer')
   }
 ]
 
@@ -66,7 +59,6 @@ const byId = (id: FormatId): ViewerEntry | undefined => REGISTRY.find((v) => v.i
 const REQUIRED_MAGIC: Record<string, (m: ReturnType<typeof sniff>) => boolean> = {
   '.docx': (m) => m.isZip,
   '.xlsx': (m) => m.isZip,
-  '.pptx': (m) => m.isZip,
   '.hwpx': (m) => m.isZip,
   '.hwp': (m) => m.isOle
 }

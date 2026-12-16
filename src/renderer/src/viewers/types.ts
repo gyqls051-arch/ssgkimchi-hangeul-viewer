@@ -1,13 +1,18 @@
 import type { ComponentType } from 'react'
+import type { DocView } from '../../../preload/api'
 import type { Magic } from '../lib/magic'
 
-export type FormatId = 'pdf' | 'hwp' | 'docx' | 'xlsx' | 'pptx' | 'unsupported'
+export type FormatId = 'pdf' | 'hwp' | 'docx' | 'xlsx' | 'unsupported'
 
 /** 열린 문서 (렌더러 내부 표현) */
 export interface DocInput {
   name: string
   ext: string
   bytes: ArrayBuffer
+  /** 메인이 경로를 알고 연 문서의 열기 번호. 경로 없는 드롭이면 없다. */
+  seq?: number
+  /** 지난번에 보던 위치와 배율 */
+  view?: DocView
 }
 
 /** 각 포맷 뷰어 컴포넌트가 받는 공통 props */

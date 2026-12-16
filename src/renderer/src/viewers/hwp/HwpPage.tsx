@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import DOMPurify from 'dompurify'
 import type { HwpDocument } from './rhwp'
+import type { PageSize } from './useHwpDocument'
 import { useInView } from '../../lib/useInView'
 import { createLogger } from '../../lib/logger'
 
@@ -8,11 +9,6 @@ const log = createLogger('hwp')
 
 // 한 페이지 SVG 문자열 상한 (이 이상이면 sanitize/파싱이 UI를 멈추므로 표시 생략)
 const MAX_SVG_CHARS = 24_000_000
-
-interface Size {
-  w: number
-  h: number
-}
 
 /**
  * 신뢰할 수 없는 문서에서 나온 SVG 를 DOMPurify(SVG 프로파일)로 정화한다.
@@ -36,24 +32,9 @@ function sanitizeSvgString(svg: string): string {
   return DOMPurify.sanitize(svg, PURIFY_CONFIG)
 }
 
-/** SVG 의 자연 크기(px)를 viewBox 우선으로 추출 */
-function naturalSize(svg: SVGSVGElement): Size | null {
-  const vb = svg.getAttribute('viewBox')
-  if (vb) {
-    const parts = vb.split(/[\s,]+/).map(Number)
-    if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
-      return { w: parts[2], h: parts[3] }
-    }
-  }
-  const w = parseFloat(svg.getAttribute('width') ?? '')
-  const h = parseFloat(svg.getAttribute('height') ?? '')
-  if (w > 0 && h > 0) return { w, h }
-  return null
-}
-
-function applyScale(svg: SVGSVGElement, nat: Size, scale: number): void {
-  svg.style.width = `${Math.round(nat.w * scale)}px`
-  svg.style.height = `${Math.round(nat.h * scale)}px`
+function applyScale(svg: SVGSVGElement, size: PageSize, scale: number): void {
+  svg.style.width = `${Math.round(size.w * scale)}px`
+  svg.style.height = `${Math.round(size.h * scale)}px`
 }
 
 interface Props {
@@ -61,12 +42,10 @@ interface Props {
   /** 0-based 페이지 인덱스 */
   pageIndex: number
   scale: number
-  /** 자리표시자 자연 크기(첫 페이지 기준) */
-  base: Size | null
+  /** 미리 읽은 이 쪽의 크기. 그리기 전에도 같은 높이를 차지해야 아래쪽이 밀리지 않는다 */
+  size: PageSize
   onVisible?: (pageIndex: number, ratio: number) => void
   registerEl?: (pageIndex: number, el: HTMLDivElement | null) => void
-  /** 첫 렌더된 페이지의 자연 크기 보고 (fit-width/자리표시자용) */
-  onMeasured?: (size: Size) => void
 }
 
 /** 한글 한 페이지 — 가시 영역에서 SVG 1회 렌더, 줌은 CSS 스케일(재렌더 없음) */
@@ -74,18 +53,15 @@ export default function HwpPage({
   doc,
   pageIndex,
   scale,
-  base,
+  size,
   onVisible,
-  registerEl,
-  onMeasured
+  registerEl
 }: Props) {
   // SVG 주입 전용 컨테이너 (React 는 이 div 의 자식을 건드리지 않음)
   const svgHostRef = useRef<HTMLDivElement | null>(null)
   const svgElRef = useRef<SVGSVGElement | null>(null)
   const overlayRef = useRef<HTMLDivElement | null>(null)
-  const natRef = useRef<Size | null>(null)
   const scaleRef = useRef(scale)
-  const onMeasuredRef = useRef(onMeasured)
   const [rendered, setRendered] = useState(false)
   const [pageError, setPageError] = useState<string | null>(null)
 
@@ -222,10 +198,6 @@ export default function HwpPage({
     overlay.appendChild(eoc)
   }, [])
 
-  useEffect(() => {
-    onMeasuredRef.current = onMeasured
-  }, [onMeasured])
-
   // 외곽 래퍼 ref: 옵저버 + 페이지 등록 (메모이즈해 매 렌더 재부착 방지)
   const wrapRef = useCallback(
     (el: HTMLDivElement | null) => {
@@ -236,7 +208,7 @@ export default function HwpPage({
   )
 
   // 화면에서 충분히 멀어진 페이지는 실제 SVG/overlay DOM을 해제한다.
-  // 자연 크기는 보존해 placeholder 높이와 스크롤 위치가 흔들리지 않는다.
+  // 쪽 크기는 미리 읽은 값이라 placeholder 높이와 스크롤 위치가 흔들리지 않는다.
   useEffect(() => {
     if (inView) return
     svgHostRef.current?.replaceChildren()
@@ -280,16 +252,11 @@ export default function HwpPage({
     }
     svg.style.display = 'block'
 
-    const nat = naturalSize(svg)
-    if (nat) {
-      natRef.current = nat
-      onMeasuredRef.current?.(nat)
-      applyScale(svg, nat, scaleRef.current)
-    }
+    applyScale(svg, size, scaleRef.current)
 
     svgElRef.current = svg
     setRendered(true)
-  }, [inView, doc, pageIndex])
+  }, [inView, doc, pageIndex, size])
 
   // 렌더 직후 텍스트 레이어 구성 (폰트 로드 반영 위해 rAF)
   useEffect(() => {
@@ -301,15 +268,14 @@ export default function HwpPage({
   // 줌: 이미 렌더된 SVG 의 CSS 크기만 갱신 (재렌더 없음) + 텍스트 레이어 재정렬
   useEffect(() => {
     scaleRef.current = scale
-    if (svgElRef.current && natRef.current) {
-      applyScale(svgElRef.current, natRef.current, scale)
+    if (svgElRef.current) {
+      applyScale(svgElRef.current, size, scale)
       buildOverlay() // 동기: getBoundingClientRect 가 레이아웃을 강제하므로 새 배율로 정확
     }
-  }, [scale, buildOverlay])
+  }, [scale, size, buildOverlay])
 
-  const nat = natRef.current ?? base
-  const width = nat ? Math.round(nat.w * scale) : undefined
-  const height = nat ? Math.round(nat.h * scale) : 1000
+  const width = Math.round(size.w * scale)
+  const height = Math.round(size.h * scale)
 
   return (
     <div className="hwp-page" ref={wrapRef} style={{ width, height }} data-page={pageIndex + 1}>

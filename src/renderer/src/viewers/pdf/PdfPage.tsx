@@ -1,12 +1,15 @@
 import { useCallback } from 'react'
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
+import type { PageSize } from './pageSizes'
 import { useLazyPageCanvas } from './useLazyPageCanvas'
 
 interface Props {
   pdf: PDFDocumentProxy
   pageNumber: number
   scale: number
-  /** 렌더 전 자리표시자 높이(px) — 레이아웃 점프 방지 */
+  /** 미리 읽은 쪽 크기. 아직 모르면 null */
+  pageSize: PageSize | null
+  /** 크기를 모르는 쪽의 높이(px) */
   estHeight: number
   /** 가시성 변화 보고 (현재 페이지 추적용) */
   onVisible?: (pageNumber: number, ratio: number) => void
@@ -15,7 +18,15 @@ interface Props {
 }
 
 /** 본문 PDF 페이지 — 가시 영역에서만 현재 배율로 렌더 (공용 훅 사용) */
-export default function PdfPage({ pdf, pageNumber, scale, estHeight, onVisible, registerEl }: Props) {
+export default function PdfPage({
+  pdf,
+  pageNumber,
+  scale,
+  pageSize,
+  estHeight,
+  onVisible,
+  registerEl
+}: Props) {
   const computeViewport = useCallback(
     (page: PDFPageProxy) => page.getViewport({ scale }),
     [scale]
@@ -40,11 +51,17 @@ export default function PdfPage({ pdf, pageNumber, scale, estHeight, onVisible, 
     [setContainer, registerEl, pageNumber]
   )
 
+  // 그려 둔 크기가 아니라 지금 배율로 셈한다. 화면 밖 쪽은 배율이 바뀌어도 다시 그려지지 않는다.
+  const natural = pageSize ?? size
+
   return (
     <div
       className="pdf-page"
       ref={refCb}
-      style={{ height: size ? size.h : estHeight, width: size?.w }}
+      style={{
+        height: natural ? natural.h * scale : estHeight,
+        width: natural ? natural.w * scale : undefined
+      }}
       data-page={pageNumber}
     >
       {visible ? (

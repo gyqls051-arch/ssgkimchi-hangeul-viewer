@@ -5,55 +5,13 @@
   min-height: 0;
 }
 
-/* ── Toolbar ─────────────────────────────── */
-.hwp-toolbar {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 6px 12px;
-  background: var(--bg-elev);
-  border-bottom: 1px solid var(--border);
-  flex-wrap: wrap;
-}
-.hwp-toolbar__group {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.hwp-toolbar__total {
-  color: var(--text-dim);
-  font-size: 13px;
-}
-.hwp-pageinput {
-  width: 52px;
-  text-align: center;
-  font: inherit;
-  color: var(--text);
-  background: var(--bg-stage);
-  border: 1px solid var(--control-border);
-  border-radius: 6px;
-  padding: 4px 6px;
-  -moz-appearance: textfield;
-}
-.hwp-pageinput::-webkit-inner-spin-button {
-  appearance: none;
-  margin: 0;
-}
-.hwp-zoom {
-  min-width: 48px;
-  text-align: center;
-  font-size: 13px;
-  color: var(--text-dim);
-}
-
 /* ── Scroll / pages ──────────────────────── */
 .hwp-scroll {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
   scrollbar-gutter: stable;
-  background: #1a1b1e;
+  background: var(--canvas);
 }
 .hwp-pages {
   display: flex;
@@ -65,7 +23,7 @@
 .hwp-page {
   position: relative;
   background: #fff;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--page-shadow);
   overflow: hidden;
 }
 .hwp-page__svg {
@@ -116,24 +74,6 @@
   color: #4b5058;
   font-size: 13px;
   background: repeating-linear-gradient(45deg, #f3f3f3, #f3f3f3 10px, #ececec 10px, #ececec 20px);
-}
-
-/* ── Status ──────────────────────────────── */
-.hwp-status {
-  margin: auto;
-  padding: 40px;
-  color: var(--text-dim);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  text-align: center;
-}
-.hwp-status__icon {
-  font-size: 40px;
-}
-.hwp-status--error {
-  color: var(--text);
 }
 
 .hwp-page__error {
