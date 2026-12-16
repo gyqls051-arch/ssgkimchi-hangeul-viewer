@@ -127,7 +127,8 @@ describe('열지 못한 파일', () => {
     expect(mocks.removeRecent).not.toHaveBeenCalled()
   })
 
-  it('드라이브째 보이지 않으면 파일이 없다고 하지 않는다', async () => {
+  // 드라이브 글자는 Windows 에만 있어 리눅스 검사 서버에서는 건너뛴다.
+  it.runIf(process.platform === 'win32')('드라이브째 보이지 않으면 파일이 없다고 하지 않는다', async () => {
     mocks.readDoc.mockRejectedValue(missing)
     await openPath(win, `${lostDrive}:\\폴더\\문서.pdf`)
     expect(failure().code).toBe('unreachable')
