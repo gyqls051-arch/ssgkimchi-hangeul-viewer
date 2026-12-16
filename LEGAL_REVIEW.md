@@ -2,7 +2,7 @@
 
 이 문서는 배포 파일에 들어 있는 구성요소와 고지를 기술적으로 확인한 기록입니다. 법률 자문이나 법률 승인이 아니며, 권리자 확인과 법률 승인은 저장소 외부에서 따로 다룹니다.
 
-마지막 확인: 2026-12-16 (v0.2.3)
+마지막 확인: 2026-12-16 (v0.2.4)
 
 | 항목 | 현재 처리 |
 |------|-----------|
@@ -10,7 +10,7 @@
 | PPTX 미리보기 | 오너 결정(2026-12-16)에 따라 `pptx-preview`와 그 하위 의존성을 뺐습니다. PPTX는 안내와 기본 프로그램으로 열기만 제공합니다 |
 | `@rhwp/core` WASM | 들어갈 수 있는 Rust 크레이트 99개와 라이선스 전문을 고지와 SBOM에 실었습니다. 빌드 기록이 아니라 잠금 파일에서 구한 목록이라 실제보다 넉넉할 수 있습니다 |
 | PDF.js 글꼴과 CMap | Foxit 글꼴, Liberation Sans 글꼴, Adobe CMap의 라이선스 원문을 함께 넣습니다 |
-| Liberation Sans 글꼴 4개 | GPL v2와 글꼴 예외가 적용됩니다. 라이선스 전문은 `LIBERATION_FONTS_LICENSE.txt`에 있고, v0.2.3부터 소스 묶음을 설치 파일과 같은 릴리스에 올립니다. 파일 이름은 `liberation-1.7-fonts-b72da688058b451a9aef8baf0fc1d4ddc49060e5.tar.gz`이고, 원래 주소는 [liberationfonts 저장소](https://github.com/liberationfonts/liberation-1.7-fonts/tree/b72da688058b451a9aef8baf0fc1d4ddc49060e5)입니다. v0.2.2까지의 릴리스에는 이 묶음이 없습니다 |
+| Liberation Sans 글꼴 4개 | GPL v2와 글꼴 예외가 적용됩니다. 라이선스 전문은 `LIBERATION_FONTS_LICENSE.txt`에 있고, v0.2.4부터 소스 묶음을 설치 파일과 같은 릴리스에 올립니다. 파일 이름은 `liberation-1.7-fonts-b72da688058b451a9aef8baf0fc1d4ddc49060e5.tar.gz`이고, 원래 주소는 [liberationfonts 저장소](https://github.com/liberationfonts/liberation-1.7-fonts/tree/b72da688058b451a9aef8baf0fc1d4ddc49060e5)입니다. v0.2.2까지의 릴리스에는 이 묶음이 없습니다 |
 | 앱 화면 글꼴 | Pretendard Variable 1.3.9(SIL Open Font License 1.1). 전문은 `PRETENDARD_FONT_LICENSE.txt`에 있습니다 |
 | Electron과 Chromium | 실행 파일 옆에 두 고지 원문을 그대로 넣고 포장할 때 원본과 대조합니다 |
 | 고지를 보는 곳 | 메뉴 → **프로그램 정보 · 라이선스…**, 또는 설치 폴더의 `resources` |

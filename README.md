@@ -89,7 +89,7 @@ node scripts/verify-compliance.mjs
 
 ### 릴리스에 올리는 글꼴 소스
 
-설치 파일에 들어 있는 Liberation Sans 글꼴(GPL v2 + 글꼴 예외)의 소스 묶음을 v0.2.3부터 같은 릴리스에 함께 올립니다. 파일 이름, 주소, 크기, SHA-256은 `scripts/compliance-lib.mjs`의 `LIBERATION` 한 곳에 있습니다. 릴리스 작업이 그 주소에서 받아 대조하며, 없거나 다르면 게시하지 않습니다. 이 검사를 건너뛰지 못하게 `electron-builder`로 직접 게시하려 하면 `scripts/block-direct-publish.cjs`가 실행을 멈춥니다. 로컬에서 릴리스 묶음을 만들 때는 받아 둔 파일을 넘깁니다.
+설치 파일에 들어 있는 Liberation Sans 글꼴(GPL v2 + 글꼴 예외)의 소스 묶음을 v0.2.4부터 같은 릴리스에 함께 올립니다. 파일 이름, 주소, 크기, SHA-256은 `scripts/compliance-lib.mjs`의 `LIBERATION` 한 곳에 있습니다. 릴리스 작업이 그 주소에서 받아 대조하며, 없거나 다르면 게시하지 않습니다. 이 검사를 건너뛰지 못하게 `electron-builder`로 직접 게시하려 하면 `scripts/block-direct-publish.cjs`가 실행을 멈춥니다. 로컬에서 릴리스 묶음을 만들 때는 받아 둔 파일을 넘깁니다.
 
 ```bash
 npm run verify:release -- prepare --tag v<버전> --sha <커밋> --font-source <소스 묶음 경로>
