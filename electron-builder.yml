@@ -73,7 +73,8 @@ nsis:
   allowElevation: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: 싹싹김치 한글뷰어
+  shortcutName: 싹싹뷰어
+  uninstallDisplayName: 싹싹뷰어 ${version}
   # 설치·제거 화면. 설치 프로그램은 화면 배율을 Windows 에 맡기므로 기본 크기(164x314, 150x57)를 쓴다.
   installerIcon: resources/icon.ico
   uninstallerIcon: resources/icon.ico

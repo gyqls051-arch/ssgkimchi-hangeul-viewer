@@ -41,6 +41,8 @@ describe('readDoc (에러 테스트 포함)', () => {
 
   it('화이트리스트와 상한이 노출되어 있다', () => {
     expect(ALLOWED_EXT.has('.hwpx')).toBe(true)
+    expect(ALLOWED_EXT.has('.pptx')).toBe(true)
+    expect(ALLOWED_EXT.has('.ppt')).toBe(false)
     expect(ALLOWED_EXT.has('.exe')).toBe(false)
     expect(MAX_BYTES).toBeGreaterThan(0)
   })

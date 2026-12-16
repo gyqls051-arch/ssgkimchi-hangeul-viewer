@@ -9,7 +9,8 @@ const cases: Array<[string, string]> = [
   ['corrupt/corrupt.pdf', '.pdf-status--error'],
   ['corrupt/corrupt.hwp', '.hwp-status--error'],
   ['corrupt/corrupt.docx', '.doc-status--error'],
-  ['corrupt/corrupt.xlsx', '.doc-status--error']
+  ['corrupt/corrupt.xlsx', '.doc-status--error'],
+  ['corrupt/corrupt.pptx', '.doc-status--error']
 ]
 
 test.describe('손상 파일 → graceful 오류 (크래시·블랭크 없음)', () => {
@@ -24,7 +25,7 @@ test.describe('손상 파일 → graceful 오류 (크래시·블랭크 없음)',
         await win.getByText('기술 정보').click()
         expect(await win.locator('.doc-status__detail pre').innerText()).not.toContain('fixtures')
         // 창이 살아있는지(크래시 아님) 확인
-        expect(await win.title()).toContain('싹싹김치')
+        expect(await win.title()).toContain('싹싹뷰어')
       } finally {
         await app.close()
       }

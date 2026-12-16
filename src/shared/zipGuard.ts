@@ -1,8 +1,8 @@
 /**
- * ZIP 계열 문서(HWPX·DOCX·XLSX)의 구조·한도 검사. 순수 함수라 메인의 파일 열기와
+ * ZIP 계열 문서(HWPX·DOCX·XLSX·PPTX)의 구조·한도 검사. 순수 함수라 메인의 파일 열기와
  * 렌더러의 경로 없는 드롭이 같은 검사를 쓴다.
  */
-export const ZIP_EXT = new Set(['.hwpx', '.docx', '.xlsx'])
+export const ZIP_EXT = new Set(['.hwpx', '.docx', '.xlsx', '.pptx'])
 const ZIP_MAX_ENTRIES = 10_000
 const ZIP_MAX_TOTAL_UNCOMPRESSED = 512 * 1024 * 1024
 const ZIP_MAX_SINGLE_UNCOMPRESSED = 128 * 1024 * 1024

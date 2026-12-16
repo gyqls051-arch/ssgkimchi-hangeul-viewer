@@ -22,7 +22,7 @@ export default function Toolbar({ fileName, updateAvailable, onUpdate, onOpen, o
       <div className="toolbar__brand">
         <img src={appIconUrl} width={26} height={26} alt="" draggable={false} />
         <span className="toolbar__title" translate="no">
-          싹싹김치 한글뷰어
+          싹싹뷰어
         </span>
       </div>
       <span className="sr-only" aria-live="polite" aria-atomic="true">

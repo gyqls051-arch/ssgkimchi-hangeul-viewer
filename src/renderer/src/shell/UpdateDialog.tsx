@@ -99,7 +99,7 @@ export default function UpdateDialog({ open, snapshot, onClose }: Props) {
     <Modal
       open={open}
       title={available ? '새 버전이 나왔어요' : '업데이트'}
-      eyebrow="싹싹김치 한글뷰어"
+      eyebrow="싹싹뷰어"
       locked={busy}
       panelClassName="update-dialog"
       initialFocusRef={closeButtonRef}

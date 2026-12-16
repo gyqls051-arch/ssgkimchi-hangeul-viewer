@@ -48,7 +48,7 @@ const cases = [
   ['biz_plan.hwp', '.hwp-page svg'],
   ['sample.xlsx', '.xlsx-host table'],
   ['sample.docx', '.docx-host .docx-wrapper > *'],
-  ['sample.pptx', 'text=PPTX 미리보기는 지금 지원하지 않습니다']
+  ['sample.pptx', '.pptx-slide__canvas']
 ]
 
 let failed = 0

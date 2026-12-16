@@ -33,6 +33,12 @@ export const REGISTRY: ViewerEntry[] = [
     label: 'Excel',
     extensions: ['.xlsx'],
     load: () => import('./xlsx/XlsxViewer')
+  },
+  {
+    id: 'pptx',
+    label: 'PowerPoint',
+    extensions: ['.pptx'],
+    load: () => import('./pptx/PptxViewer')
   }
 ]
 
@@ -59,6 +65,7 @@ const byId = (id: FormatId): ViewerEntry | undefined => REGISTRY.find((v) => v.i
 const REQUIRED_MAGIC: Record<string, (m: ReturnType<typeof sniff>) => boolean> = {
   '.docx': (m) => m.isZip,
   '.xlsx': (m) => m.isZip,
+  '.pptx': (m) => m.isZip,
   '.hwpx': (m) => m.isZip,
   '.hwp': (m) => m.isOle
 }

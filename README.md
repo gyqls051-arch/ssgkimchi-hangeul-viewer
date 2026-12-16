@@ -1,6 +1,6 @@
-# 싹싹김치 한글뷰어
+# 싹싹뷰어
 
-한글(HWP/HWPX)·PDF·Word·Excel을 한 창에서 보는 **Windows 데스크톱 멀티포맷 문서 뷰어**입니다. 편집보다 보기에 집중합니다.
+한글(HWP/HWPX)·PDF·Word·Excel·PowerPoint(PPTX)을 한 창에서 보는 **Windows 데스크톱 멀티포맷 문서 뷰어**(옛 이름: 싹싹김치 한글뷰어)입니다. 편집보다 보기에 집중합니다.
 
 문서 내용은 앱 안에서 로컬로 렌더링되며 현재 애플리케이션 코드는 문서를 서버에 업로드하지 않습니다. 텔레메트리는 구현되어 있지 않습니다. 설치본은 시작할 때 GitHub Releases에서 최신 버전 정보를 한 번 확인하며, 업데이트 창의 **시작할 때 새 버전 확인** 을 끄면 시작할 때 인터넷에 요청하지 않습니다. 화면 아래 광고 배너는 앱에 들어 있는 그림이라 인터넷을 쓰지 않습니다. 문서의 절대 HTTPS 링크는 사용자의 확인을 받은 뒤 기본 브라우저에서 열 수 있습니다. 자세한 내용은 [개인정보 및 로컬 데이터 안내](PRIVACY.md)를 확인하세요.
 
@@ -30,8 +30,9 @@
 | PDF | `.pdf` | PDF.js | Apache-2.0; Foxit/Liberation 글꼴 조건 별도 |
 | Word | `.docx` | docx-preview | Apache-2.0 |
 | Excel | `.xlsx` | SheetJS | Apache-2.0 |
+| PowerPoint | `.pptx` | [@silurus/ooxml](https://github.com/yukiyokotani/office-open-xml-viewer) (Rust+WASM, Canvas) | MIT; WASM Rust 크레이트 목록·전문 및 LibreOffice 도형 프리셋(MPL-2.0) 고지 수록 |
 
-PowerPoint(PPTX) 미리보기는 지금 지원하지 않습니다. PPTX 파일을 열면 안내와 함께 Windows에 연결된 기본 프로그램으로 여는 단추를 보여 줍니다. 구형 `.doc`, `.ppt`, `.xls`도 지원하지 않습니다. 프로그램 생성 방식이 비표준이거나 손상된 문서는 인식하지 못하거나 원본과 다르게 보일 수 있습니다. 정확한 서드파티 조건과 알려진 범위 한계는 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) 및 [법률 검토 상태](LEGAL_REVIEW.md)를 확인하세요.
+구형 `.ppt` 파일은 직접 미리보기를 지원하지 않으며, 열면 안내와 함께 Windows에 연결된 기본 프로그램으로 여는 단추를 보여 줍니다. 구형 `.doc`, `.xls`도 지원하지 않습니다. 프로그램 생성 방식이 비표준이거나 손상된 문서는 인식하지 못하거나 원본과 다르게 보일 수 있습니다. 정확한 서드파티 조건과 알려진 범위 한계는 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) 및 [법률 검토 상태](LEGAL_REVIEW.md)를 확인하세요.
 
 ## 주요 기능
 
@@ -39,7 +40,7 @@ PowerPoint(PPTX) 미리보기는 지금 지원하지 않습니다. PPTX 파일�
 - 페이지 연속 스크롤, 가시영역 렌더링, 줌(너비 맞춤/확대/축소/Ctrl+휠)
 - PDF 문서 내 텍스트 검색·썸네일, Excel 시트 탭
 - 새 버전 확인과 공식 배포 페이지 안내(서명 없는 배포본), 서명된 배포본에서는 앱 안 다운로드·설치
-- 최대 12개의 최근 파일 메타데이터와 창 크기·위치를 로컬에 저장. 한글·PDF는 보던 쪽과 배율도 함께 기억해 다시 열면 그 자리로 돌아감
+- 최대 12개의 최근 파일 메타데이터와 창 크기·위치를 로컬에 저장. 한글·PDF·PowerPoint(PPTX)는 보던 쪽과 배율도 함께 기억해 다시 열면 그 자리로 돌아감
 
 현재 버전은 가상화된 전체 문서의 정확한 출력을 보장하지 못하므로 인쇄를 지원하지 않습니다.
 
@@ -85,7 +86,7 @@ node scripts/verify-compliance.mjs
 
 `--check`는 새로 계산한 내용을 체크인된 파일과 바이트 단위로 비교합니다. [SBOM](sbom.cdx.json)은 보수적인 프로덕션 lockfile 폐쇄와 배포되는 Electron을 포함하지만, 실제 설치 파일의 바이트 단위 목록은 아닙니다. Chromium 내부 구성요소의 범위 한계는 생성물에 명시되어 있습니다.
 
-`@rhwp/core` WASM의 Rust 크레이트 목록은 `compliance/rhwp-core-crates.json`에 있습니다. `@rhwp/core` 버전을 바꾸면 인터넷이 되는 환경에서 `node scripts/collect-rhwp-crates.mjs`로 다시 모아야 하며, 버전이나 WASM 해시가 다르면 생성기가 실패합니다.
+`@rhwp/core` WASM과 `@silurus/ooxml` PPTX WASM의 Rust 크레이트 목록은 각각 `compliance/rhwp-core-crates.json`, `compliance/silurus-ooxml-crates.json`에 있습니다. 버전을 바꾸면 인터넷이 되는 환경에서 `node scripts/collect-rhwp-crates.mjs` / `node scripts/collect-silurus-crates.mjs`로 다시 모아야 하며, 버전이나 WASM·고지 해시가 다르면 생성기가 실패합니다.
 
 ### 릴리스에 올리는 글꼴 소스
 

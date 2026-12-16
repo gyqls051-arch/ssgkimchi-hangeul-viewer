@@ -2,7 +2,7 @@
   "$schema": "https://cyclonedx.org/schema/bom-1.6.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:8d42a03d-640d-56be-9925-4b38f8d6f7e5",
+  "serialNumber": "urn:uuid:e3ceebed-98f4-500f-933a-87e9630239b8",
   "version": 1,
   "metadata": {
     "tools": {
@@ -40,7 +40,7 @@
       },
       {
         "name": "ssgkimchi:inventory:fingerprint",
-        "value": "8d42a03d640df6be19254b38f8d6f7e537468e87c6c302da25ebd32283af768f"
+        "value": "e3ceebed98f4600fd33a87e9630239b8836a3932500a50fe07e8bd669c3e4a7a"
       },
       {
         "name": "ssgkimchi:inventory:lockfile",
@@ -48,7 +48,7 @@
       },
       {
         "name": "ssgkimchi:inventory:lockfile-sha256",
-        "value": "9193a1fc60509c7a88fbae0857a68e97cc4ecfa80bc07684ed05742cd1ed6455"
+        "value": "7daaf1dccd5d2e674385418c6ab78bf56d167e5dcff6e49baf3b26868f5e2ffb"
       },
       {
         "name": "ssgkimchi:inventory:scope",
@@ -61,6 +61,10 @@
       {
         "name": "ssgkimchi:inventory:scope-limitation:rhwp-wasm",
         "value": "Rust crates are taken from the Cargo.lock of the npm release commit as a conservative superset; ssgkimchi:rhwp:confirmed-in-wasm marks the crates observed inside the binary."
+      },
+      {
+        "name": "ssgkimchi:inventory:scope-limitation:silurus-wasm",
+        "value": "Rust crates for @silurus/ooxml pptx_parser_bg.wasm are taken from Cargo.lock at the tagged release commit as a conservative superset; ssgkimchi:silurus:confirmed-in-wasm marks the crates observed inside the binary."
       },
       {
         "name": "ssgkimchi:inventory:scope-limitation:artifact",
@@ -282,6 +286,84 @@
         {
           "alg": "SHA-256",
           "content": "5E68BAE80611FDD4D231967B9E13DFF0F3F1CDBB17A09A090C2052593C3980E9"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:silurus:pptx-parser-bg-wasm",
+      "name": "@silurus/ooxml PPTX WebAssembly parser module",
+      "version": "0.91.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT (see @silurus/ooxml and embedded Rust crate disclosure)"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:hash:scope",
+          "value": "dist/pptx_parser_bg.wasm"
+        },
+        {
+          "name": "ssgkimchi:inventory:owner-package-path",
+          "value": "node_modules/@silurus/ooxml"
+        },
+        {
+          "name": "ssgkimchi:inventory:scope-limitation",
+          "value": "Rust crates for pptx-parser come from Cargo.lock at the tagged release commit of @silurus/ooxml. The list is a conservative superset; crates marked \"confirmed in WASM\" were observed as path strings inside pptx_parser_bg.wasm."
+        },
+        {
+          "name": "ssgkimchi:notices:path",
+          "value": "node_modules/@silurus/ooxml/LICENSE"
+        },
+        {
+          "name": "ssgkimchi:notices:sha256",
+          "value": "c5ef721b35150df22732e27fd72224e61a87e0887fcd2505abe90c056ae053bb"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "CFF5A3D787F9B35B27420599A4A392EB5E2F5502154F211A3C9032BCC3DE2BAE"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:silurus:preset-shape-definitions",
+      "name": "DrawingML preset shape definitions (LibreOffice / ECMA-376)",
+      "version": "0.91.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "MPL-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:inventory:owner-package-path",
+          "value": "node_modules/@silurus/ooxml"
+        },
+        {
+          "name": "ssgkimchi:inventory:scope-limitation",
+          "value": "Compiled into @silurus/ooxml preset geometry data from LibreOffice presetShapeDefinitions.xml (MPL-2.0). Source XML is available unchanged at the referenced LibreOffice repository commit."
+        },
+        {
+          "name": "ssgkimchi:notices:path",
+          "value": "compliance/silurus-ooxml-crates.json#presetDefinitions"
+        },
+        {
+          "name": "ssgkimchi:notices:sha256",
+          "value": "3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/LibreOffice/core/blob/500a70ba19d9c1207fd9121531950e55a70fd940/oox/source/drawingml/customshapes/presetShapeDefinitions.xml"
         }
       ]
     },
@@ -1010,6 +1092,62 @@
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/@rhwp/core/-/core-0.7.19.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "npm:@silurus/ooxml@0.91.2:node_modules/@silurus/ooxml",
+      "name": "@silurus/ooxml",
+      "version": "0.91.2",
+      "purl": "pkg:npm/%40silurus/ooxml@0.91.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:inventory:package-path",
+          "value": "node_modules/@silurus/ooxml"
+        },
+        {
+          "name": "ssgkimchi:inventory:scope",
+          "value": "declared-production-closure"
+        },
+        {
+          "name": "ssgkimchi:npm:dev-flag",
+          "value": "false"
+        },
+        {
+          "name": "ssgkimchi:npm:optional",
+          "value": "false"
+        },
+        {
+          "name": "ssgkimchi:npm:platform-constrained-optional",
+          "value": "false"
+        },
+        {
+          "name": "ssgkimchi:npm:integrity",
+          "value": "sha512-S8CUhBWrWrEcfOOBbmL2SqUbfZkwqiZ8sH4fjgd+TLKp6lAOCFrr0R88lT6RTGf8duwOs7CkdPuTF+8TosrGig=="
+        },
+        {
+          "name": "ssgkimchi:notices:license-files",
+          "value": "node_modules/@silurus/ooxml/LICENSE"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4BC0948415AB5AB11C7CE3816E62F64AA51B7D9930AA267CB07E1F8E077E4CB2A9EA500E085AEBD11F3C953E914C67FC76EC0EB3B0A474FB9317EF13A2CAC68A"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@silurus/ooxml/-/ooxml-0.91.2.tgz"
         }
       ]
     },
@@ -3156,6 +3294,34 @@
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
           "value": "false"
+        },
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/android_system_properties@0.1.5",
+      "name": "android_system_properties",
+      "version": "0.1.5",
+      "purl": "pkg:cargo/android_system_properties@0.1.5",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "819E7219DBD41043AC279B19830F2EFC897156490D7FD6EA916720117EE66311"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
         }
       ]
     },
@@ -3230,6 +3396,10 @@
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
           "value": "false"
+        },
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
         }
       ]
     },
@@ -3283,6 +3453,30 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/bitflags@2.11.1",
+      "name": "bitflags",
+      "version": "2.11.1",
+      "purl": "pkg:cargo/bitflags@2.11.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "C4512299F36F043AB09A583E57BCEB5A5AAB7A73DB1805848E8FEF3C9E8C78B3"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/blake3@1.8.5",
       "name": "blake3",
       "version": "1.8.5",
@@ -3326,6 +3520,30 @@
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
           "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/bumpalo@3.20.2",
+      "name": "bumpalo",
+      "version": "3.20.2",
+      "purl": "pkg:cargo/bumpalo@3.20.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5D20789868F4B01B2F2CAEC9F5C4E0213B41E3E5702A50157D699AE31CED2FCB"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
         }
       ]
     },
@@ -3427,6 +3645,32 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/caseless@0.2.2",
+      "name": "caseless",
+      "version": "0.2.2",
+      "purl": "pkg:cargo/caseless@0.2.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8B6FD507454086C8EDFD769CA6ADA439193CDB209C7681712EF6275CCCBFE5D8"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/cc@1.2.55",
       "name": "cc",
       "version": "1.2.55",
@@ -3445,6 +3689,30 @@
       "properties": [
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/cc@1.2.61",
+      "name": "cc",
+      "version": "1.2.61",
+      "purl": "pkg:cargo/cc@1.2.61",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "D16D90359E986641506914BA71350897565610E87CE0AD9E6F28569DB3DD5C6D"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
           "value": "false"
         }
       ]
@@ -3495,6 +3763,60 @@
       "properties": [
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
+          "value": "false"
+        },
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/cfg_aliases@0.2.2",
+      "name": "cfg_aliases",
+      "version": "0.2.2",
+      "purl": "pkg:cargo/cfg_aliases@0.2.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "F079E83A288787BCD14A6AEA84CEE5C87A67C5A3E660C30F557A3D24761B3527"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/chrono@0.4.44",
+      "name": "chrono",
+      "version": "0.4.44",
+      "purl": "pkg:cargo/chrono@0.4.44",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "C673075A2E0E5F4A1DDE27CE9DEE1EA4558C7FFE648F576438A20CA1D2ACC4B0"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
           "value": "false"
         }
       ]
@@ -3551,6 +3873,32 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/comrak@0.52.0",
+      "name": "comrak",
+      "version": "0.52.0",
+      "purl": "pkg:cargo/comrak@0.52.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "AAC0B255932A9CD52FBFD664B67957F9F2E095AE4711CB0E41B4E291EDEF94C2"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/console_error_panic_hook@0.1.7",
       "name": "console_error_panic_hook",
       "version": "0.1.7",
@@ -3569,6 +3917,10 @@
       "properties": [
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
+          "value": "true"
+        },
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
           "value": "true"
         }
       ]
@@ -3593,6 +3945,30 @@
       "properties": [
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/core-foundation-sys@0.8.7",
+      "name": "core-foundation-sys",
+      "version": "0.8.7",
+      "purl": "pkg:cargo/core-foundation-sys@0.8.7",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "773648B94D0E5D620F64F280777445740E61FE701025087EC8B57F45C791888B"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
           "value": "false"
         }
       ]
@@ -3668,6 +4044,10 @@
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
           "value": "false"
+        },
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "true"
         }
       ]
     },
@@ -3693,6 +4073,30 @@
       "properties": [
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/dyn-clone@1.0.20",
+      "name": "dyn-clone",
+      "version": "1.0.20",
+      "purl": "pkg:cargo/dyn-clone@1.0.20",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "D0881EA181B1DF73FF77FFAAF9C7544ECC11E82FBA9B5F27B262A3C73A332555"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
           "value": "false"
         }
       ]
@@ -3747,6 +4151,32 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/entities@1.0.1",
+      "name": "entities",
+      "version": "1.0.1",
+      "purl": "pkg:cargo/entities@1.0.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "B5320AE4C3782150D900B79807611A59A99FC9A1D61D686FAAFC24B93FC8D7CA"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/equivalent@1.0.2",
       "name": "equivalent",
       "version": "1.0.2",
@@ -3765,6 +4195,10 @@
       "properties": [
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
+          "value": "false"
+        },
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
           "value": "false"
         }
       ]
@@ -3789,6 +4223,30 @@
       "properties": [
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/fastrand@2.5.0",
+      "name": "fastrand",
+      "version": "2.5.0",
+      "purl": "pkg:cargo/fastrand@2.5.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "DA7C62CEAE207DD37EA5B845DA6A0696C799F85E97DA1AB5B7910BE3C1C80223"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
           "value": "false"
         }
       ]
@@ -3864,6 +4322,34 @@
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
           "value": "false"
+        },
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/finl_unicode@1.5.0",
+      "name": "finl_unicode",
+      "version": "1.5.0",
+      "purl": "pkg:cargo/finl_unicode@1.5.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "80BB028C8B4148C9EE0CCA68FCD9ADD6044E81D3619F48577DDF13A263D047A2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "(MIT OR Apache-2.0) AND Unicode-DFS-2016"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
         }
       ]
     },
@@ -3887,6 +4373,10 @@
       "properties": [
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
+          "value": "true"
+        },
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
           "value": "true"
         }
       ]
@@ -4061,6 +4551,30 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/hashbrown@0.17.0",
+      "name": "hashbrown",
+      "version": "0.17.0",
+      "purl": "pkg:cargo/hashbrown@0.17.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4F467DD6DCCF739C208452F8014C75C18BB8301B050AD1CFB27153803EDB0F51"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/heck@0.5.0",
       "name": "heck",
       "version": "0.5.0",
@@ -4079,6 +4593,54 @@
       "properties": [
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/iana-time-zone-haiku@0.1.2",
+      "name": "iana-time-zone-haiku",
+      "version": "0.1.2",
+      "purl": "pkg:cargo/iana-time-zone-haiku@0.1.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "F31827A206F56AF32E590BA56D5D2D085F558508192593743F16B2306495269F"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/iana-time-zone@0.1.65",
+      "name": "iana-time-zone",
+      "version": "0.1.65",
+      "purl": "pkg:cargo/iana-time-zone@0.1.65",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "E31BC9AD994BA00E440A8AA5C9EF0EC67D5CB5E5CB0CC7F8B744A35B389CC470"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
           "value": "false"
         }
       ]
@@ -4133,6 +4695,30 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/indexmap@2.14.0",
+      "name": "indexmap",
+      "version": "2.14.0",
+      "purl": "pkg:cargo/indexmap@2.14.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "D466E9454F08E4A911E14806C24E16FBA1B4C121D1EA474396F396069CF949D9"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/itoa@1.0.17",
       "name": "itoa",
       "version": "1.0.17",
@@ -4157,6 +4743,54 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/itoa@1.0.18",
+      "name": "itoa",
+      "version": "1.0.18",
+      "purl": "pkg:cargo/itoa@1.0.18",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8F42A60CBDF9A97F5D2305F08A87DC4E09308D1276D28C869C684D7777685682"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/jetscii@0.5.3",
+      "name": "jetscii",
+      "version": "0.5.3",
+      "purl": "pkg:cargo/jetscii@0.5.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "47F142FE24A9C9944451E8349DE0A56AF5F3E7226DC46F3ED4D4ECC0B85AF75E"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/js-sys@0.3.102",
       "name": "js-sys",
       "version": "0.3.102",
@@ -4175,6 +4809,30 @@
       "properties": [
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/js-sys@0.3.95",
+      "name": "js-sys",
+      "version": "0.3.95",
+      "purl": "pkg:cargo/js-sys@0.3.95",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2964E92D1D9DC3364CAE4D718D93F227E3ABB088E747D92E0395BFDEDF1C12CA"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
           "value": "false"
         }
       ]
@@ -4229,6 +4887,30 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/libc@0.2.186",
+      "name": "libc",
+      "version": "0.2.186",
+      "purl": "pkg:cargo/libc@0.2.186",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "68AB91017FE16C622486840E4C83C9A37AFEFF978BD239B5293D61ECE587DE66"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/libm@0.2.16",
       "name": "libm",
       "version": "0.2.16",
@@ -4274,6 +4956,10 @@
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
           "value": "false"
+        },
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
         }
       ]
     },
@@ -4303,6 +4989,30 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/memchr@2.8.0",
+      "name": "memchr",
+      "version": "2.8.0",
+      "purl": "pkg:cargo/memchr@2.8.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "F8CA58F447F06ED17D5FC4043CE1B10DD205E060FB3CE5B979B8ED8E59FF3F79"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Unlicense OR MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/miniz_oxide@0.8.9",
       "name": "miniz_oxide",
       "version": "0.8.9",
@@ -4322,6 +5032,10 @@
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
           "value": "false"
+        },
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "true"
         }
       ]
     },
@@ -4351,6 +5065,32 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/nix@0.31.3",
+      "name": "nix",
+      "version": "0.31.3",
+      "purl": "pkg:cargo/nix@0.31.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "CF20D2FDE8FF38632C426F1165ED7436270B44F199FC55284C38276F9DB47C3D"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/num-traits@0.2.19",
       "name": "num-traits",
       "version": "0.2.19",
@@ -4369,6 +5109,10 @@
       "properties": [
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
+          "value": "false"
+        },
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
           "value": "false"
         }
       ]
@@ -4394,6 +5138,30 @@
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
           "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/once_cell@1.21.4",
+      "name": "once_cell",
+      "version": "1.21.4",
+      "purl": "pkg:cargo/once_cell@1.21.4",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9F7C3E4BEB33F85D45AE3E3A1792185706C8E16D043238C593331CC7CD313B50"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
         }
       ]
     },
@@ -4442,6 +5210,110 @@
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
           "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/phf@0.13.1",
+      "name": "phf",
+      "version": "0.13.1",
+      "purl": "pkg:cargo/phf@0.13.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "C1562DC717473DBAA4C1F85A36410E03C047B2E7DF7F45EE938FBEF64AE7FADF"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/phf_codegen@0.13.1",
+      "name": "phf_codegen",
+      "version": "0.13.1",
+      "purl": "pkg:cargo/phf_codegen@0.13.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "49AA7F9D80421BCA176CA8DBFEBE668CC7A2684708594EC9F3C0DB0805D5D6E1"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/phf_generator@0.13.1",
+      "name": "phf_generator",
+      "version": "0.13.1",
+      "purl": "pkg:cargo/phf_generator@0.13.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "135ACE3A761E564EC88C03A77317A7C6B80BB7F7135EF2544DBE054243B89737"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/phf_shared@0.13.1",
+      "name": "phf_shared",
+      "version": "0.13.1",
+      "purl": "pkg:cargo/phf_shared@0.13.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "E57FEF6BC5981E38C2CE2D63BFA546861309F875B8A75F092D1D54AE2D64F266"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
         }
       ]
     },
@@ -4513,6 +5385,10 @@
       "properties": [
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
+          "value": "false"
+        },
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
           "value": "false"
         }
       ]
@@ -4588,6 +5464,10 @@
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
           "value": "true"
+        },
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "true"
         }
       ]
     },
@@ -4617,6 +5497,126 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/quote@1.0.45",
+      "name": "quote",
+      "version": "1.0.45",
+      "purl": "pkg:cargo/quote@1.0.45",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "41F2619966050689382D2B44F664F4BC593E129785A36D6EE376DDF37259B924"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/ref-cast-impl@1.0.25",
+      "name": "ref-cast-impl",
+      "version": "1.0.25",
+      "purl": "pkg:cargo/ref-cast-impl@1.0.25",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "B7186006DCB21920990093F30E3DEA63B7D6E977BF1256BE20C3563A5DB070DA"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/ref-cast@1.0.25",
+      "name": "ref-cast",
+      "version": "1.0.25",
+      "purl": "pkg:cargo/ref-cast@1.0.25",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "F354300AE66F76F1C85C5F84693F0CE81D747E2C3F21A45FEF496D89C960BF7D"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/roxmltree@0.20.0",
+      "name": "roxmltree",
+      "version": "0.20.0",
+      "purl": "pkg:cargo/roxmltree@0.20.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6C20B6793B5C2FA6553B250154B78D6D0DB37E72700AE35FAD9387A46F487C97"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/rustc-hash@2.1.3",
+      "name": "rustc-hash",
+      "version": "2.1.3",
+      "purl": "pkg:cargo/rustc-hash@2.1.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6B1E7F9A428571BE2DC5BC0505C13FB6BF936822B894EC87ABF8A08A4E51742D"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/rustversion@1.0.22",
       "name": "rustversion",
       "version": "1.0.22",
@@ -4635,6 +5635,62 @@
       "properties": [
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
+          "value": "false"
+        },
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/schemars@1.2.1",
+      "name": "schemars",
+      "version": "1.2.1",
+      "purl": "pkg:cargo/schemars@1.2.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "A2B42F36AA1CD011945615B92222F6BF73C599A102A300334CD7F8DBEEC726CC"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/schemars_derive@1.2.1",
+      "name": "schemars_derive",
+      "version": "1.2.1",
+      "purl": "pkg:cargo/schemars_derive@1.2.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7D115B50F4AAEEA07E79C1912F645C7513D81715D0420F8BC77A18C6260B307F"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
           "value": "false"
         }
       ]
@@ -4660,6 +5716,10 @@
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
           "value": "false"
+        },
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
         }
       ]
     },
@@ -4684,6 +5744,10 @@
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
           "value": "false"
+        },
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
         }
       ]
     },
@@ -4707,6 +5771,58 @@
       "properties": [
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
+          "value": "false"
+        },
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/serde_derive_internals@0.29.1",
+      "name": "serde_derive_internals",
+      "version": "0.29.1",
+      "purl": "pkg:cargo/serde_derive_internals@0.29.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "18D26A20A969B9E3FDF2FC2D9F21EDA6C40E2DE84C9408BB5D3B05D499AAE711"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/serde_json@1.0.149",
+      "name": "serde_json",
+      "version": "1.0.149",
+      "purl": "pkg:cargo/serde_json@1.0.149",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "83FC039473C5595ACE860D8C4FAFA220FF474B3FC6BFDB4293327F1A37E94D86"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
           "value": "false"
         }
       ]
@@ -4756,6 +5872,10 @@
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
           "value": "false"
+        },
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
         }
       ]
     },
@@ -4787,6 +5907,32 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/simd-adler32@0.3.9",
+      "name": "simd-adler32",
+      "version": "0.3.9",
+      "purl": "pkg:cargo/simd-adler32@0.3.9",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "703D5C7EF118737C72F1AF64AD2F6F8C5E1921F818CDCB97B8FE6FC69BF66214"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/siphasher@1.0.2",
       "name": "siphasher",
       "version": "1.0.2",
@@ -4805,6 +5951,30 @@
       "properties": [
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/siphasher@1.0.4",
+      "name": "siphasher",
+      "version": "1.0.4",
+      "purl": "pkg:cargo/siphasher@1.0.4",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "33F4FE9184A62D842C9EF383018F3306D8BA224FD9D836F56D7288308847C256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
           "value": "false"
         }
       ]
@@ -4855,6 +6025,10 @@
       "properties": [
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
+          "value": "false"
+        },
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
           "value": "false"
         }
       ]
@@ -5009,6 +6183,30 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/syn@2.0.117",
+      "name": "syn",
+      "version": "2.0.117",
+      "purl": "pkg:cargo/syn@2.0.117",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "E665B8803E7B1D2A727F4023456BBBBE74DA67099C585258AF0AD9C5013B9B99"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/tiff@0.11.3",
       "name": "tiff",
       "version": "0.11.3",
@@ -5030,6 +6228,30 @@
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
           "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/tinyvec@1.13.3",
+      "name": "tinyvec",
+      "version": "1.13.3",
+      "purl": "pkg:cargo/tinyvec@1.13.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "FD3CA314F692EFD6C868F8408F53FE444634A845F96C028B97D35F6A1F79F0EE"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Zlib OR Apache-2.0 OR MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
         }
       ]
     },
@@ -5059,6 +6281,32 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/typed-arena@2.0.2",
+      "name": "typed-arena",
+      "version": "2.0.2",
+      "purl": "pkg:cargo/typed-arena@2.0.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6AF6AE20167A9ECE4BCB41AF5B80F8A1F1DF981F6391189CE00FD257AF04126A"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/typed-path@0.12.3",
       "name": "typed-path",
       "version": "0.12.3",
@@ -5077,6 +6325,10 @@
       "properties": [
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
+          "value": "false"
+        },
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
           "value": "false"
         }
       ]
@@ -5101,6 +6353,54 @@
       "properties": [
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/unicode-ident@1.0.24",
+      "name": "unicode-ident",
+      "version": "1.0.24",
+      "purl": "pkg:cargo/unicode-ident@1.0.24",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "E6E4313CD5FCD3DAD5CAFA179702E2B244F760991F45397D14D4EBF38247DA75"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "(MIT OR Apache-2.0) AND Unicode-3.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/unicode-normalization@0.1.26",
+      "name": "unicode-normalization",
+      "version": "0.1.26",
+      "purl": "pkg:cargo/unicode-normalization@0.1.26",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "75CD3FB03D5288B3BA9A1EE103AC7E9CBB59F0B03D64F8DDFCC04DD42758A85D"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "(MIT OR Apache-2.0) AND Unicode-3.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
           "value": "false"
         }
       ]
@@ -5179,6 +6479,30 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/wasm-bindgen-macro-support@0.2.118",
+      "name": "wasm-bindgen-macro-support",
+      "version": "0.2.118",
+      "purl": "pkg:cargo/wasm-bindgen-macro-support@0.2.118",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9D08065FAF983B2B80A79FD87D8254C409281CF7DE75FC4B773019824196C904"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/wasm-bindgen-macro-support@0.2.125",
       "name": "wasm-bindgen-macro-support",
       "version": "0.2.125",
@@ -5197,6 +6521,30 @@
       "properties": [
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/wasm-bindgen-macro@0.2.118",
+      "name": "wasm-bindgen-macro",
+      "version": "0.2.118",
+      "purl": "pkg:cargo/wasm-bindgen-macro@0.2.118",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "EEFF24F84126C0EC2DB7A449F0C2EC963C6A49EFE0698C4242929DA037CA28ED"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
           "value": "false"
         }
       ]
@@ -5227,6 +6575,30 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/wasm-bindgen-shared@0.2.118",
+      "name": "wasm-bindgen-shared",
+      "version": "0.2.118",
+      "purl": "pkg:cargo/wasm-bindgen-shared@0.2.118",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5FD04D9E306F1907BD13C6361B5C6BFC7B3B3C095ED3F8A9246390F8DBDEE129"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/wasm-bindgen-shared@0.2.125",
       "name": "wasm-bindgen-shared",
       "version": "0.2.125",
@@ -5246,6 +6618,30 @@
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
           "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/wasm-bindgen@0.2.118",
+      "name": "wasm-bindgen",
+      "version": "0.2.118",
+      "purl": "pkg:cargo/wasm-bindgen@0.2.118",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0BF938A0BACB0469E83C1E148908BD7D5A6010354CF4FB73279B7447422E3A89"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "true"
         }
       ]
     },
@@ -5347,6 +6743,150 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/windows-core@0.62.2",
+      "name": "windows-core",
+      "version": "0.62.2",
+      "purl": "pkg:cargo/windows-core@0.62.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "B8E83A14D34D0623B51DCE9581199302A221863196A1DDE71A7663A4C2BE9DEB"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/windows-implement@0.60.2",
+      "name": "windows-implement",
+      "version": "0.60.2",
+      "purl": "pkg:cargo/windows-implement@0.60.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "053E2E040AB57B9DC951B72C264860DB7EB3B0200BA345B4E4C3B14F67855DDF"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/windows-interface@0.59.3",
+      "name": "windows-interface",
+      "version": "0.59.3",
+      "purl": "pkg:cargo/windows-interface@0.59.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3F316C4A2570BA26BBEC722032C4099D8C8BC095EFCCDC15688708623367E358"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/windows-link@0.2.1",
+      "name": "windows-link",
+      "version": "0.2.1",
+      "purl": "pkg:cargo/windows-link@0.2.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "F0805222E57F7521D6A62E36FA9163BC891ACD422F971DEFE97D64E70D0A4FE5"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/windows-result@0.4.1",
+      "name": "windows-result",
+      "version": "0.4.1",
+      "purl": "pkg:cargo/windows-result@0.4.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7781FA89EAF60850AC3D2DA7AF8E5242A5EA78D1A11C49BF2910BB5A73853EB5"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/windows-strings@0.5.1",
+      "name": "windows-strings",
+      "version": "0.5.1",
+      "purl": "pkg:cargo/windows-strings@0.5.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7837D08F69C77CF6B07689544538E017C1BFCF57E34B4C0FF58E6C2CD3B37091"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/zerocopy-derive@0.8.52",
       "name": "zerocopy-derive",
       "version": "0.8.52",
@@ -5421,6 +6961,32 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/zip@9.0.5",
+      "name": "zip",
+      "version": "9.0.5",
+      "purl": "pkg:cargo/zip@9.0.5",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6E04976DA629D3B04204BA8105B396A193AF8AD2583B2C79BFB3AB8AF580A11E"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/zlib-rs@0.6.3",
       "name": "zlib-rs",
       "version": "0.6.3",
@@ -5467,6 +7033,32 @@
       "properties": [
         {
           "name": "ssgkimchi:rhwp:confirmed-in-wasm",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/zmij@1.0.21",
+      "name": "zmij",
+      "version": "1.0.21",
+      "purl": "pkg:cargo/zmij@1.0.21",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "B8848EE67ECC8AEDBAF3E4122217AFF892639231BEFC6A1B58D29FFF4C2CABAA"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:silurus:confirmed-in-wasm",
           "value": "false"
         }
       ]
@@ -5552,6 +7144,7 @@
       "dependsOn": [
         "asset:app:pretendard-variable",
         "npm:@rhwp/core@0.7.19:node_modules/@rhwp/core",
+        "npm:@silurus/ooxml@0.91.2:node_modules/@silurus/ooxml",
         "npm:docx-preview@0.3.7:node_modules/docx-preview",
         "npm:dompurify@3.4.14:node_modules/dompurify",
         "npm:electron-updater@6.8.9:node_modules/electron-updater",
@@ -5687,6 +7280,91 @@
       ]
     },
     {
+      "ref": "asset:silurus:pptx-parser-bg-wasm",
+      "dependsOn": [
+        "pkg:cargo/adler2@2.0.1",
+        "pkg:cargo/android_system_properties@0.1.5",
+        "pkg:cargo/autocfg@1.5.0",
+        "pkg:cargo/bitflags@2.11.1",
+        "pkg:cargo/bumpalo@3.20.2",
+        "pkg:cargo/caseless@0.2.2",
+        "pkg:cargo/cc@1.2.61",
+        "pkg:cargo/cfg-if@1.0.4",
+        "pkg:cargo/cfg_aliases@0.2.2",
+        "pkg:cargo/chrono@0.4.44",
+        "pkg:cargo/comrak@0.52.0",
+        "pkg:cargo/console_error_panic_hook@0.1.7",
+        "pkg:cargo/core-foundation-sys@0.8.7",
+        "pkg:cargo/crc32fast@1.5.0",
+        "pkg:cargo/dyn-clone@1.0.20",
+        "pkg:cargo/entities@1.0.1",
+        "pkg:cargo/equivalent@1.0.2",
+        "pkg:cargo/fastrand@2.5.0",
+        "pkg:cargo/find-msvc-tools@0.1.9",
+        "pkg:cargo/finl_unicode@1.5.0",
+        "pkg:cargo/flate2@1.1.9",
+        "pkg:cargo/hashbrown@0.17.0",
+        "pkg:cargo/iana-time-zone-haiku@0.1.2",
+        "pkg:cargo/iana-time-zone@0.1.65",
+        "pkg:cargo/indexmap@2.14.0",
+        "pkg:cargo/itoa@1.0.18",
+        "pkg:cargo/jetscii@0.5.3",
+        "pkg:cargo/js-sys@0.3.95",
+        "pkg:cargo/libc@0.2.186",
+        "pkg:cargo/log@0.4.29",
+        "pkg:cargo/memchr@2.8.0",
+        "pkg:cargo/miniz_oxide@0.8.9",
+        "pkg:cargo/nix@0.31.3",
+        "pkg:cargo/num-traits@0.2.19",
+        "pkg:cargo/once_cell@1.21.4",
+        "pkg:cargo/phf@0.13.1",
+        "pkg:cargo/phf_codegen@0.13.1",
+        "pkg:cargo/phf_generator@0.13.1",
+        "pkg:cargo/phf_shared@0.13.1",
+        "pkg:cargo/proc-macro2@1.0.106",
+        "pkg:cargo/quick-xml@0.41.0",
+        "pkg:cargo/quote@1.0.45",
+        "pkg:cargo/ref-cast-impl@1.0.25",
+        "pkg:cargo/ref-cast@1.0.25",
+        "pkg:cargo/roxmltree@0.20.0",
+        "pkg:cargo/rustc-hash@2.1.3",
+        "pkg:cargo/rustversion@1.0.22",
+        "pkg:cargo/schemars@1.2.1",
+        "pkg:cargo/schemars_derive@1.2.1",
+        "pkg:cargo/serde@1.0.228",
+        "pkg:cargo/serde_core@1.0.228",
+        "pkg:cargo/serde_derive@1.0.228",
+        "pkg:cargo/serde_derive_internals@0.29.1",
+        "pkg:cargo/serde_json@1.0.149",
+        "pkg:cargo/shlex@1.3.0",
+        "pkg:cargo/simd-adler32@0.3.9",
+        "pkg:cargo/siphasher@1.0.4",
+        "pkg:cargo/smallvec@1.15.1",
+        "pkg:cargo/syn@2.0.117",
+        "pkg:cargo/tinyvec@1.13.3",
+        "pkg:cargo/typed-arena@2.0.2",
+        "pkg:cargo/typed-path@0.12.3",
+        "pkg:cargo/unicode-ident@1.0.24",
+        "pkg:cargo/unicode-normalization@0.1.26",
+        "pkg:cargo/wasm-bindgen-macro-support@0.2.118",
+        "pkg:cargo/wasm-bindgen-macro@0.2.118",
+        "pkg:cargo/wasm-bindgen-shared@0.2.118",
+        "pkg:cargo/wasm-bindgen@0.2.118",
+        "pkg:cargo/windows-core@0.62.2",
+        "pkg:cargo/windows-implement@0.60.2",
+        "pkg:cargo/windows-interface@0.59.3",
+        "pkg:cargo/windows-link@0.2.1",
+        "pkg:cargo/windows-result@0.4.1",
+        "pkg:cargo/windows-strings@0.5.1",
+        "pkg:cargo/zip@9.0.5",
+        "pkg:cargo/zmij@1.0.21"
+      ]
+    },
+    {
+      "ref": "asset:silurus:preset-shape-definitions",
+      "dependsOn": []
+    },
+    {
       "ref": "npm:@napi-rs/canvas-android-arm64@1.0.0:node_modules/@napi-rs/canvas-android-arm64",
       "dependsOn": []
     },
@@ -5750,6 +7428,13 @@
       "ref": "npm:@rhwp/core@0.7.19:node_modules/@rhwp/core",
       "dependsOn": [
         "asset:rhwp:rhwp-bg-wasm"
+      ]
+    },
+    {
+      "ref": "npm:@silurus/ooxml@0.91.2:node_modules/@silurus/ooxml",
+      "dependsOn": [
+        "asset:silurus:pptx-parser-bg-wasm",
+        "asset:silurus:preset-shape-definitions"
       ]
     },
     {
@@ -5963,6 +7648,10 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/android_system_properties@0.1.5",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/arrayref@0.3.9",
       "dependsOn": []
     },
@@ -5983,11 +7672,19 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/bitflags@2.11.1",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/blake3@1.8.5",
       "dependsOn": []
     },
     {
       "ref": "pkg:cargo/bumpalo@3.19.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/bumpalo@3.20.2",
       "dependsOn": []
     },
     {
@@ -6007,7 +7704,15 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/caseless@0.2.2",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/cc@1.2.55",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/cc@1.2.61",
       "dependsOn": []
     },
     {
@@ -6019,6 +7724,14 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/cfg_aliases@0.2.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/chrono@0.4.44",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/codepage@0.1.2",
       "dependsOn": []
     },
@@ -6027,11 +7740,19 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/comrak@0.52.0",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/console_error_panic_hook@0.1.7",
       "dependsOn": []
     },
     {
       "ref": "pkg:cargo/constant_time_eq@0.4.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/core-foundation-sys@0.8.7",
       "dependsOn": []
     },
     {
@@ -6051,6 +7772,10 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/dyn-clone@1.0.20",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/embedded-io@0.7.1",
       "dependsOn": []
     },
@@ -6059,11 +7784,19 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/entities@1.0.1",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/equivalent@1.0.2",
       "dependsOn": []
     },
     {
       "ref": "pkg:cargo/euclid@0.22.14",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/fastrand@2.5.0",
       "dependsOn": []
     },
     {
@@ -6076,6 +7809,10 @@
     },
     {
       "ref": "pkg:cargo/find-msvc-tools@0.1.9",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/finl_unicode@1.5.0",
       "dependsOn": []
     },
     {
@@ -6111,7 +7848,19 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/hashbrown@0.17.0",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/heck@0.5.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/iana-time-zone-haiku@0.1.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/iana-time-zone@0.1.65",
       "dependsOn": []
     },
     {
@@ -6123,11 +7872,27 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/indexmap@2.14.0",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/itoa@1.0.17",
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/itoa@1.0.18",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/jetscii@0.5.3",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/js-sys@0.3.102",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/js-sys@0.3.95",
       "dependsOn": []
     },
     {
@@ -6136,6 +7901,10 @@
     },
     {
       "ref": "pkg:cargo/libc@0.2.183",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/libc@0.2.186",
       "dependsOn": []
     },
     {
@@ -6151,11 +7920,19 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/memchr@2.8.0",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/miniz_oxide@0.8.9",
       "dependsOn": []
     },
     {
       "ref": "pkg:cargo/moxcms@0.8.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/nix@0.31.3",
       "dependsOn": []
     },
     {
@@ -6167,11 +7944,31 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/once_cell@1.21.4",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/paste@1.0.15",
       "dependsOn": []
     },
     {
       "ref": "pkg:cargo/pcx@0.2.5",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/phf@0.13.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/phf_codegen@0.13.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/phf_generator@0.13.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/phf_shared@0.13.1",
       "dependsOn": []
     },
     {
@@ -6203,7 +8000,35 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/quote@1.0.45",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/ref-cast-impl@1.0.25",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/ref-cast@1.0.25",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/roxmltree@0.20.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/rustc-hash@2.1.3",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/rustversion@1.0.22",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/schemars@1.2.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/schemars_derive@1.2.1",
       "dependsOn": []
     },
     {
@@ -6219,6 +8044,14 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/serde_derive_internals@0.29.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/serde_json@1.0.149",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/serde_json@1.0.150",
       "dependsOn": []
     },
@@ -6231,7 +8064,15 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/simd-adler32@0.3.9",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/siphasher@1.0.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/siphasher@1.0.4",
       "dependsOn": []
     },
     {
@@ -6267,11 +8108,23 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/syn@2.0.117",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/tiff@0.11.3",
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/tinyvec@1.13.3",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/ttf-parser@0.25.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/typed-arena@2.0.2",
       "dependsOn": []
     },
     {
@@ -6280,6 +8133,14 @@
     },
     {
       "ref": "pkg:cargo/unicode-ident@1.0.22",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/unicode-ident@1.0.24",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/unicode-normalization@0.1.26",
       "dependsOn": []
     },
     {
@@ -6295,7 +8156,15 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/wasm-bindgen-macro-support@0.2.118",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/wasm-bindgen-macro-support@0.2.125",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/wasm-bindgen-macro@0.2.118",
       "dependsOn": []
     },
     {
@@ -6303,7 +8172,15 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/wasm-bindgen-shared@0.2.118",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/wasm-bindgen-shared@0.2.125",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/wasm-bindgen@0.2.118",
       "dependsOn": []
     },
     {
@@ -6323,6 +8200,30 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/windows-core@0.62.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/windows-implement@0.60.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/windows-interface@0.59.3",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/windows-link@0.2.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/windows-result@0.4.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/windows-strings@0.5.1",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/zerocopy-derive@0.8.52",
       "dependsOn": []
     },
@@ -6335,11 +8236,19 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/zip@9.0.5",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/zlib-rs@0.6.3",
       "dependsOn": []
     },
     {
       "ref": "pkg:cargo/zmij@1.0.19",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/zmij@1.0.21",
       "dependsOn": []
     },
     {

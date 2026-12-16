@@ -27,7 +27,7 @@ export default function ExitDialog({ onBeforeOpen }: Props) {
   return (
     <ConfirmDialog
       open={open}
-      title="싹싹김치 한글뷰어를 종료할까요?"
+      title="싹싹뷰어를 종료할까요?"
       description="열어 둔 문서는 변경하지 않으며 뷰어만 종료합니다."
       cancelLabel="계속 보기"
       confirmLabel="종료하기"

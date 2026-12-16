@@ -2,7 +2,7 @@
   "name": "ssgkimchi-hangeul-viewer",
   "version": "0.2.4",
   "private": true,
-  "description": "싹싹김치 한글뷰어 — 한글(HWP/HWPX)·PDF·Word·Excel 멀티포맷 문서 뷰어",
+  "description": "싹싹뷰어 — 한글(HWP/HWPX)·PDF·Word·Excel·PowerPoint(PPTX) 멀티포맷 문서 뷰어",
   "author": "싹싹김치",
   "license": "SEE LICENSE IN LICENSE",
   "main": "./out/main/index.js",
@@ -42,6 +42,7 @@
   },
   "dependencies": {
     "@rhwp/core": "0.7.19",
+    "@silurus/ooxml": "0.91.2",
     "docx-preview": "0.3.7",
     "dompurify": "3.4.14",
     "electron-updater": "6.8.9",

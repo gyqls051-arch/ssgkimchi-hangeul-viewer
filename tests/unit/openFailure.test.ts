@@ -35,9 +35,9 @@ describe('열기 실패 원인 분류', () => {
     expect((await failureOf('메모.txt', new Uint8Array([1]))).code).toBe('unsupported')
   })
 
-  it('PPTX 는 내용과 상관없이 미리보기 없음으로 알리고, 없는 파일은 없다고 한다', async () => {
-    expect(await failureOf('발표.PPTX', new Uint8Array([1]))).toEqual({ code: 'preview-off', detail: '' })
-    expect((await failureOf('없음.pptx')).code).toBe('missing')
+  it('구형 PPT 는 내용과 상관없이 미리보기 없음으로 알리고, 없는 파일은 없다고 한다', async () => {
+    expect(await failureOf('발표.PPT', new Uint8Array([1]))).toEqual({ code: 'preview-off', detail: '' })
+    expect((await failureOf('없음.ppt')).code).toBe('missing')
   })
 
   it.each(['ENETUNREACH', 'EIO', 'UNKNOWN', 'ENODEV'])('끊긴 드라이브 오류 %s', (code) => {
@@ -51,10 +51,11 @@ describe('열기 실패 원인 분류', () => {
     expect((await failureOf('큰.pdf')).code).toBe('too-large')
   })
 
-  it('깨진 ZIP 문서', async () => {
+  it('깨진 ZIP 문서 (DOCX·PPTX)', async () => {
     const bytes = new Uint8Array(64)
     bytes.set([0x50, 0x4b, 3, 4])
     expect((await failureOf('깨짐.docx', bytes)).code).toBe('damaged')
+    expect((await failureOf('깨짐.pptx', bytes)).code).toBe('damaged')
   })
 
   it('권한 오류는 경로를 드러내지 않는다', () => {

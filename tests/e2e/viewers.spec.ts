@@ -60,4 +60,18 @@ test.describe('포맷별 렌더링 (prod app:// 경로)', () => {
       await app.close()
     }
   })
+
+  test('PPTX → 슬라이드 캔버스가 렌더된다', async () => {
+    const app = await launchWith(fixture('sample.pptx'))
+    try {
+      const win = await app.firstWindow()
+      await win.waitForSelector('.pptx-slide__canvas')
+      await win.waitForFunction(() => {
+        const c = document.querySelector<HTMLCanvasElement>('.pptx-slide__canvas')
+        return !!c && c.width > 0 && c.height > 0
+      })
+    } finally {
+      await app.close()
+    }
+  })
 })

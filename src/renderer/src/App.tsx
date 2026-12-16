@@ -312,7 +312,12 @@ export default function App() {
           onOpen={atHome ? undefined : handleOpenClick}
           onUpdate={openUpdateDialog}
           onClose={doc || failure ? handleClose : undefined}
-          zoomable={entry?.id === 'pdf' || entry?.id === 'hwp' || entry?.id === 'docx'}
+          zoomable={
+            entry?.id === 'pdf' ||
+            entry?.id === 'hwp' ||
+            entry?.id === 'docx' ||
+            entry?.id === 'pptx'
+          }
         />
         {updateSnapshot && newVersion && !updateNoticeClosed && (
           <UpdateNotice

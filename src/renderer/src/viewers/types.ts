@@ -2,7 +2,7 @@ import type { ComponentType } from 'react'
 import type { DocView } from '../../../preload/api'
 import type { Magic } from '../lib/magic'
 
-export type FormatId = 'pdf' | 'hwp' | 'docx' | 'xlsx' | 'unsupported'
+export type FormatId = 'pdf' | 'hwp' | 'docx' | 'xlsx' | 'pptx' | 'unsupported'
 
 /** 열린 문서 (렌더러 내부 표현) */
 export interface DocInput {

@@ -44,6 +44,8 @@ const ELECTRON_PACKAGE_PATH = 'node_modules/electron'
 const PDFJS_PACKAGE_PATH = 'node_modules/pdfjs-dist'
 const RHWP_PACKAGE_PATH = 'node_modules/@rhwp/core'
 const RHWP_CRATES_PATH = 'compliance/rhwp-core-crates.json'
+const SILURUS_PACKAGE_PATH = 'node_modules/@silurus/ooxml'
+const SILURUS_CRATES_PATH = 'compliance/silurus-ooxml-crates.json'
 const LICENSE_FILE_PATTERN = /^(?:licen[cs]e|copying|notice)(?:$|[._-])/i
 
 const ASSET_REFS = Object.freeze({
@@ -52,7 +54,9 @@ const ASSET_REFS = Object.freeze({
   liberationFonts: 'asset:pdfjs:liberation-sans-fonts',
   cmaps: 'asset:pdfjs:adobe-cmaps',
   uiFont: 'asset:app:pretendard-variable',
-  rhwpWasm: 'asset:rhwp:rhwp-bg-wasm'
+  rhwpWasm: 'asset:rhwp:rhwp-bg-wasm',
+  silurusWasm: 'asset:silurus:pptx-parser-bg-wasm',
+  silurusPresets: 'asset:silurus:preset-shape-definitions'
 })
 
 export const FREEWARE_LICENSE_TEXT = `싹싹김치 프리웨어 라이선스
@@ -444,6 +448,42 @@ function loadRhwpCrates(rhwpVersion, wasmSha256) {
   return evidence
 }
 
+/** scripts/collect-silurus-crates.mjs 가 모아 커밋한 @silurus/ooxml 증빙. 설치된 파일과 다르면 쓰지 않는다. */
+function loadSilurusCrates(silurusVersion, wasmSha256, licenseSha256, noticesSha256) {
+  const evidence = readJson(SILURUS_CRATES_PATH)
+  if (
+    evidence.package !== `@silurus/ooxml@${silurusVersion}` ||
+    evidence.wasmSha256 !== wasmSha256 ||
+    evidence.licenseSha256 !== licenseSha256 ||
+    evidence.noticesSha256 !== noticesSha256
+  ) {
+    fail(
+      `${SILURUS_CRATES_PATH} does not match the installed @silurus/ooxml; run node scripts/collect-silurus-crates.mjs`
+    )
+  }
+  const preset = evidence.presetDefinitions
+  if (
+    !preset ||
+    preset.license !== 'MPL-2.0' ||
+    typeof preset.licenseText !== 'string' ||
+    sha256(Buffer.from(preset.licenseText, 'utf8')) !== preset.licenseSha256
+  ) {
+    fail(`${SILURUS_CRATES_PATH} is missing verified MPL-2.0 preset license evidence`)
+  }
+  for (const crate of evidence.crates) {
+    if (!crate.license || crate.licenseFiles.length === 0) {
+      fail(`silurus crate license evidence is missing: ${crate.name}`)
+    }
+    for (const file of crate.licenseFiles) {
+      const text = evidence.licenseTexts[file.sha256]
+      if (typeof text !== 'string' || sha256(Buffer.from(text, 'utf8')) !== file.sha256) {
+        fail(`silurus crate license text is missing or altered: ${crate.name}/${file.name}`)
+      }
+    }
+  }
+  return evidence
+}
+
 function cratePurl(crate) {
   return `pkg:cargo/${crate.name}@${crate.version}`
 }
@@ -456,12 +496,15 @@ function deterministicUuid(hexDigest) {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
-function loadAssets(pdfjsVersion, rhwpVersion, electronVersion) {
+function loadAssets(pdfjsVersion, rhwpVersion, silurusVersion, electronVersion) {
   const foxitLicensePath = `${PDFJS_PACKAGE_PATH}/standard_fonts/LICENSE_FOXIT`
   const liberationLicensePath = `${PDFJS_PACKAGE_PATH}/standard_fonts/LICENSE_LIBERATION`
   const cmapLicensePath = `${PDFJS_PACKAGE_PATH}/cmaps/LICENSE`
   const rhwpWasmPath = `${RHWP_PACKAGE_PATH}/rhwp_bg.wasm`
   const rhwpReadmePath = `${RHWP_PACKAGE_PATH}/README.md`
+  const silurusWasmPath = `${SILURUS_PACKAGE_PATH}/dist/pptx_parser_bg.wasm`
+  const silurusLicensePath = `${SILURUS_PACKAGE_PATH}/LICENSE`
+  const silurusNoticesPath = `${SILURUS_PACKAGE_PATH}/THIRD_PARTY_NOTICES.md`
   const chromiumNoticePath = `${ELECTRON_PACKAGE_PATH}/dist/LICENSES.chromium.html`
 
   const foxitFiles = listFiles(`${PDFJS_PACKAGE_PATH}/standard_fonts`, (name) => /^Foxit.*\.pfb$/.test(name))
@@ -480,6 +523,10 @@ function loadAssets(pdfjsVersion, rhwpVersion, electronVersion) {
   const uiFontLicense = readRequiredText(UI_FONT_LICENSE_PATH)
   const rhwpWasm = readRequiredBuffer(rhwpWasmPath)
   const rhwpReadme = readRequiredText(rhwpReadmePath)
+  const silurusWasm = readRequiredBuffer(silurusWasmPath)
+  const silurusLicense = `${textBlock(readRequiredText(silurusLicensePath))}\n`
+  const silurusNotices = `${textBlock(readRequiredText(silurusNoticesPath))}\n`
+  const silurusPresetEvidence = readJson(SILURUS_CRATES_PATH).presetDefinitions
   // 존재 검증만 한다. LICENSES.chromium.html 은 Electron dist 플랫폼 빌드마다
   // 바이트가 달라(Windows/Linux 해시 불일치 확인) 생성 출력에 해시를 박으면
   // 어느 호스트에서 --check 를 돌려도 stale 판정이 난다.
@@ -575,6 +622,40 @@ function loadAssets(pdfjsVersion, rhwpVersion, electronVersion) {
       crateTable: extractRhwpCrateTable(rhwpReadme),
       scopeNote:
         'Crates come from the Cargo.lock of the npm release commit. The list is a conservative superset that also contains build-time crates; only crates marked "confirmed in WASM" were observed as path strings inside the binary.'
+    },
+    {
+      key: 'silurusWasm',
+      bomRef: ASSET_REFS.silurusWasm,
+      type: 'file',
+      name: '@silurus/ooxml PPTX WebAssembly parser module',
+      version: silurusVersion,
+      ownerPath: SILURUS_PACKAGE_PATH,
+      hash: sha256(silurusWasm),
+      hashScope: 'dist/pptx_parser_bg.wasm',
+      licenseName: 'MIT (see @silurus/ooxml and embedded Rust crate disclosure)',
+      sourcePath: silurusWasmPath,
+      licensePath: silurusLicensePath,
+      licenseSha256: sha256(Buffer.from(silurusLicense, 'utf8')),
+      noticesPath: silurusNoticesPath,
+      noticesSha256: sha256(Buffer.from(silurusNotices, 'utf8')),
+      noticesText: silurusNotices,
+      scopeNote:
+        'Rust crates for pptx-parser come from Cargo.lock at the tagged release commit of @silurus/ooxml. The list is a conservative superset; crates marked "confirmed in WASM" were observed as path strings inside pptx_parser_bg.wasm.'
+    },
+    {
+      key: 'silurusPresets',
+      bomRef: ASSET_REFS.silurusPresets,
+      type: 'file',
+      name: 'DrawingML preset shape definitions (LibreOffice / ECMA-376)',
+      version: silurusVersion,
+      ownerPath: SILURUS_PACKAGE_PATH,
+      sourceUrl: silurusPresetEvidence.sourceUrl,
+      licenseName: 'MPL-2.0',
+      licensePath: `${SILURUS_CRATES_PATH}#presetDefinitions`,
+      licenseSha256: silurusPresetEvidence.licenseSha256,
+      licenseText: silurusPresetEvidence.licenseText,
+      scopeNote:
+        'Compiled into @silurus/ooxml preset geometry data from LibreOffice presetShapeDefinitions.xml (MPL-2.0). Source XML is available unchanged at the referenced LibreOffice repository commit.'
     }
   ]
 }
@@ -719,12 +800,20 @@ export function loadComplianceInventory() {
 
   const pdfjs = byPath.get(PDFJS_PACKAGE_PATH)
   const rhwp = byPath.get(RHWP_PACKAGE_PATH)
+  const silurus = byPath.get(SILURUS_PACKAGE_PATH)
   const electron = byPath.get(ELECTRON_PACKAGE_PATH)
-  if (!pdfjs || !rhwp || !electron) {
-    fail('required PDF.js, @rhwp/core, or Electron component is outside the compliance inventory')
+  if (!pdfjs || !rhwp || !silurus || !electron) {
+    fail('required PDF.js, @rhwp/core, @silurus/ooxml, or Electron component is outside the compliance inventory')
   }
-  const assets = loadAssets(pdfjs.version, rhwp.version, electron.version)
+  const assets = loadAssets(pdfjs.version, rhwp.version, silurus.version, electron.version)
   const rhwpCrates = loadRhwpCrates(rhwp.version, assets.find((asset) => asset.key === 'rhwpWasm').hash)
+  const silurusWasmAsset = assets.find((asset) => asset.key === 'silurusWasm')
+  const silurusCrates = loadSilurusCrates(
+    silurus.version,
+    silurusWasmAsset.hash,
+    silurusWasmAsset.licenseSha256,
+    silurusWasmAsset.noticesSha256
+  )
 
   const fingerprint = sha256(
     Buffer.from(
@@ -739,11 +828,12 @@ export function loadComplianceInventory() {
         assets: assets.map((asset) => ({
           ref: asset.bomRef,
           hash: asset.hash ?? null,
-          noticeSha256: asset.noticeSha256 ?? null,
+          noticeSha256: asset.noticeSha256 ?? asset.noticesSha256 ?? null,
           licenseSha256: asset.licenseSha256 ?? null,
           readmeSha256: asset.readmeSha256 ?? null
         })),
         rhwpCratesSha256: sha256(Buffer.from(readRequiredText(RHWP_CRATES_PATH), 'utf8')),
+        silurusCratesSha256: sha256(Buffer.from(readRequiredText(SILURUS_CRATES_PATH), 'utf8')),
         liberationSource: LIBERATION.sourceUrl,
         liberationSourceSha256: LIBERATION.sourceSha256
       }),
@@ -764,6 +854,7 @@ export function loadComplianceInventory() {
     byPath,
     assets,
     rhwpCrates,
+    silurusCrates,
     productionDirectPaths: production.directPaths,
     unresolved: production.unresolved,
     fingerprint,
@@ -866,10 +957,10 @@ export function generateThirdPartyNotices(inventory = loadComplianceInventory())
     'packages and are not expanded here; the Electron LICENSES.chromium.html file referenced',
     'below is the authoritative Chromium third-party notice set.',
     '',
-    'The application bundles @rhwp/core/rhwp_bg.wasm. package-lock.json describes the npm',
-    'wrapper but cannot enumerate Rust crates compiled into that binary, so exact crate versions',
-    `and license texts were collected from the npm release commit (see ${RHWP_CRATES_PATH})`,
-    'and are reproduced below.',
+    'The application bundles @rhwp/core/rhwp_bg.wasm and @silurus/ooxml/dist/pptx_parser_bg.wasm.',
+    'package-lock.json describes the npm wrappers but cannot enumerate Rust crates compiled into',
+    'those binaries, so exact crate versions and license texts were collected from each release',
+    `commit (see ${RHWP_CRATES_PATH} and ${SILURUS_CRATES_PATH}) and are reproduced below.`,
     '',
     'Platform-constrained optional package records use lockfile license metadata and integrity',
     'only; their host-dependent extracted license files are intentionally not embedded so',
@@ -881,11 +972,13 @@ export function generateThirdPartyNotices(inventory = loadComplianceInventory())
 
   const chromium = inventory.assets.find((asset) => asset.key === 'chromium')
   const rhwpWasm = inventory.assets.find((asset) => asset.key === 'rhwpWasm')
+  const silurusWasm = inventory.assets.find((asset) => asset.key === 'silurusWasm')
+  const silurusPresets = inventory.assets.find((asset) => asset.key === 'silurusPresets')
   const foxit = inventory.assets.find((asset) => asset.key === 'foxitFonts')
   const liberation = inventory.assets.find((asset) => asset.key === 'liberationFonts')
   const cmaps = inventory.assets.find((asset) => asset.key === 'cmaps')
   const uiFont = inventory.assets.find((asset) => asset.key === 'uiFont')
-  if (!chromium || !rhwpWasm || !foxit || !liberation || !cmaps || !uiFont) {
+  if (!chromium || !rhwpWasm || !silurusWasm || !silurusPresets || !foxit || !liberation || !cmaps || !uiFont) {
     fail('special compliance assets are incomplete')
   }
 
@@ -926,6 +1019,49 @@ export function generateThirdPartyNotices(inventory = loadComplianceInventory())
   lines.push('')
   // 같은 원문을 여러 크레이트가 공유하므로 해시로 묶어 한 번씩만 싣는다.
   for (const [digest, text] of Object.entries(rhwpCrates.licenseTexts)) {
+    lines.push(`----- BEGIN crate license text ${digest.slice(0, 16)} -----`)
+    lines.push(textBlock(text))
+    lines.push(`----- END crate license text ${digest.slice(0, 16)} -----`)
+    lines.push('')
+  }
+
+  lines.push('='.repeat(78))
+  lines.push('@SILURUS/OOXML PPTX WEBASSEMBLY & PRESET GEOMETRY DISCLOSURE')
+  lines.push('='.repeat(78))
+  lines.push(`Component: ${silurusWasm.name} (${silurusWasm.version})`)
+  lines.push(`Source module: ${silurusWasm.sourcePath}`)
+  lines.push(`Module SHA-256: ${silurusWasm.hash}`)
+  lines.push(`Upstream notices: ${silurusWasm.noticesPath} (SHA-256 ${silurusWasm.noticesSha256})`)
+  lines.push(`Scope limitation: ${silurusWasm.scopeNote}`)
+  lines.push('')
+  lines.push(`Preset shape definitions (MPL-2.0): ${silurusPresets.sourceUrl}`)
+  lines.push(`MPL-2.0 text SHA-256: ${silurusPresets.licenseSha256}`)
+  lines.push(`Scope note: ${silurusPresets.scopeNote}`)
+  lines.push('')
+  lines.push(`----- BEGIN ${silurusWasm.noticesPath} -----`)
+  lines.push(textBlock(silurusWasm.noticesText))
+  lines.push(`----- END ${silurusWasm.noticesPath} -----`)
+  lines.push('')
+  lines.push('----- BEGIN MPL-2.0 (LibreOffice presetShapeDefinitions.xml) -----')
+  lines.push(textBlock(silurusPresets.licenseText))
+  lines.push('----- END MPL-2.0 (LibreOffice presetShapeDefinitions.xml) -----')
+  lines.push('')
+
+  const { silurusCrates } = inventory
+  const silurusConfirmed = silurusCrates.crates.filter((crate) => crate.foundInWasm).length
+  lines.push(`Source commit: ${silurusCrates.sourceRepository}/tree/${silurusCrates.sourceCommit}`)
+  lines.push(`Cargo.lock SHA-256: ${silurusCrates.cargoLockSha256}`)
+  lines.push(`Crates: ${silurusCrates.crates.length} (${silurusConfirmed} confirmed in WASM)`)
+  lines.push('')
+  for (const crate of silurusCrates.crates) {
+    lines.push(
+      `${crate.name}@${crate.version} — ${crate.license}${crate.foundInWasm ? ' [confirmed in WASM]' : ''}`
+    )
+    for (const file of crate.licenseFiles) lines.push(`    ${file.name}: text ${file.sha256.slice(0, 16)}`)
+  }
+  lines.push('')
+  for (const [digest, text] of Object.entries(silurusCrates.licenseTexts)) {
+    if (Object.hasOwn(rhwpCrates.licenseTexts, digest)) continue
     lines.push(`----- BEGIN crate license text ${digest.slice(0, 16)} -----`)
     lines.push(textBlock(text))
     lines.push(`----- END crate license text ${digest.slice(0, 16)} -----`)
@@ -1062,25 +1198,38 @@ function assetComponent(asset) {
   return component
 }
 
-function crateComponent(crate) {
-  return {
-    type: 'library',
-    'bom-ref': cratePurl(crate),
-    name: crate.name,
-    version: crate.version,
-    purl: cratePurl(crate),
-    hashes: [{ alg: 'SHA-256', content: crate.crateSha256.toUpperCase() }],
-    // crates.io 의 옛 표기 "MIT/Apache-2.0" 은 SPDX 로 OR 를 뜻한다.
-    licenses: licenseChoice(crate.license.replace(/\s*\/\s*/g, ' OR ')),
-    properties: [{ name: 'ssgkimchi:rhwp:confirmed-in-wasm', value: String(crate.foundInWasm) }]
+function mergedCrateComponents(rhwpCrates, silurusCrates) {
+  const byRef = new Map()
+  const add = (crate, propName) => {
+    const ref = cratePurl(crate)
+    const existing = byRef.get(ref)
+    if (existing) {
+      existing.properties.push({ name: propName, value: String(crate.foundInWasm) })
+      return
+    }
+    byRef.set(ref, {
+      type: 'library',
+      'bom-ref': ref,
+      name: crate.name,
+      version: crate.version,
+      purl: ref,
+      hashes: [{ alg: 'SHA-256', content: crate.crateSha256.toUpperCase() }],
+      // crates.io 의 옛 표기 "MIT/Apache-2.0" 은 SPDX 로 OR 를 뜻한다.
+      licenses: licenseChoice(crate.license.replace(/\s*\/\s*/g, ' OR ')),
+      properties: [{ name: propName, value: String(crate.foundInWasm) }]
+    })
   }
+  for (const crate of rhwpCrates.crates) add(crate, 'ssgkimchi:rhwp:confirmed-in-wasm')
+  for (const crate of silurusCrates.crates) add(crate, 'ssgkimchi:silurus:confirmed-in-wasm')
+  return [...byRef.values()]
 }
 
 export function generateSbom(inventory = loadComplianceInventory()) {
+  const crateComponents = mergedCrateComponents(inventory.rhwpCrates, inventory.silurusCrates)
   const components = [
     ...inventory.packages.map(packageComponent),
     ...inventory.assets.map(assetComponent),
-    ...inventory.rhwpCrates.crates.map(crateComponent)
+    ...crateComponents
   ].sort((left, right) => compareText(left['bom-ref'], right['bom-ref']))
 
   const ownerAssets = new Map()
@@ -1111,9 +1260,14 @@ export function generateSbom(inventory = loadComplianceInventory()) {
     })),
     ...inventory.assets.map((asset) => ({
       ref: asset.bomRef,
-      dependsOn: asset.key === 'rhwpWasm' ? inventory.rhwpCrates.crates.map(cratePurl).sort() : []
+      dependsOn:
+        asset.key === 'rhwpWasm'
+          ? inventory.rhwpCrates.crates.map(cratePurl).sort()
+          : asset.key === 'silurusWasm'
+            ? inventory.silurusCrates.crates.map(cratePurl).sort()
+            : []
     })),
-    ...inventory.rhwpCrates.crates.map((crate) => ({ ref: cratePurl(crate), dependsOn: [] }))
+    ...crateComponents.map((crate) => ({ ref: crate['bom-ref'], dependsOn: [] }))
   ].sort((left, right) => compareText(left.ref, right.ref))
 
   const bom = {
@@ -1161,6 +1315,11 @@ export function generateSbom(inventory = loadComplianceInventory()) {
           name: 'ssgkimchi:inventory:scope-limitation:rhwp-wasm',
           value:
             'Rust crates are taken from the Cargo.lock of the npm release commit as a conservative superset; ssgkimchi:rhwp:confirmed-in-wasm marks the crates observed inside the binary.'
+        },
+        {
+          name: 'ssgkimchi:inventory:scope-limitation:silurus-wasm',
+          value:
+            'Rust crates for @silurus/ooxml pptx_parser_bg.wasm are taken from Cargo.lock at the tagged release commit as a conservative superset; ssgkimchi:silurus:confirmed-in-wasm marks the crates observed inside the binary.'
         },
         {
           name: 'ssgkimchi:inventory:scope-limitation:artifact',
