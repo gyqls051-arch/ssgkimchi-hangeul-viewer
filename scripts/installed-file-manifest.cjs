@@ -32,6 +32,15 @@ async function afterSign(context) {
   const files = await installedFiles(context.appOutDir);
   const marker = createHash('sha256').update(context.packager.appInfo.version, 'ascii').digest('hex');
   files.push({ path: 'install-complete.txt', sha256: marker });
+  const icon = path.join(__dirname, '..', 'resources', 'icon.ico');
+  const iconEntry = await fs.promises.lstat(icon).catch((error) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (iconEntry !== null) {
+    if (!iconEntry.isFile() || iconEntry.nlink !== 1) throw new Error('Unsupported installer icon');
+    files.push({ path: 'uninstallerIcon.ico', sha256: await digest(icon) });
+  }
   await fs.promises.writeFile(filename, JSON.stringify(files), { flag: 'wx' });
   process.env.SSAK_NSIS_OWNED_FILES = filename;
 }

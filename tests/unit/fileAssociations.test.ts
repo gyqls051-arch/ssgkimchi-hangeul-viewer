@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const root = join(__dirname, '..', '..')
@@ -148,6 +148,15 @@ describe('Windows 파일 연결 설치 동작', () => {
     expect(guard).toContain('ReadRegStr $0 HKCU "${UNINSTALL_REGISTRY_KEY}" UninstallString')
     expect(guard).toMatch(/SetErrorLevel 87\s+Quit/)
     expect(guard).toMatch(/!macro customRemoveFiles\s+!insertmacro SSAK_RUN_FILE_GUARD RemoveOwned/)
+    expect(guard).toContain('-ExecutionPolicy Bypass')
+    expect(guard).toContain('${StdUtils.HashFile} $R8 "SHA2-256" "$EXEPATH"')
+    expect(guard).toContain('${StdUtils.HashFile} $R7 "SHA2-256" "$R9"')
+    expect(guard).toMatch(/\$\{If\} \$R8 != ""\s+\$\{AndIf\} \$R8 == \$R7\s+ClearErrors\s+Delete "\$R9"/)
+    expect(guard).toMatch(/!macro customRemoveFiles[\s\S]*!insertmacro SSAK_DELETE_OWN_UNINSTALLER/)
+    const filesScript = readFileSync(join(root, 'resources', 'safe-installed-files.ps1'), 'utf8')
+    expect(filesScript).toContain('[System.IO.Directory]::Delete($directory, $false)')
+    const manifestScript = readFileSync(join(root, 'scripts', 'installed-file-manifest.cjs'), 'utf8')
+    expect(manifestScript).toContain("files.push({ path: 'uninstallerIcon.ico'")
     expect(nsis).not.toContain('customCheckAppRunning')
     expect(nsis).not.toContain('RMDir /r')
   })
