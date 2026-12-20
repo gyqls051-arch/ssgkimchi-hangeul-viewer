@@ -124,8 +124,12 @@
     ClearErrors
     SetFileAttributes "${FILE}" NORMAL
     Delete "${FILE}"
-    ${If} ${Errors}
-      DetailPrint "Legacy viewer file is in use, leaving it: ${FILE}"
+    ${If} ${FileExists} "${FILE}"
+      ${IfNot} ${Silent}
+        MessageBox MB_OK|MB_ICONSTOP|MB_SETFOREGROUND "예전 뷰어 제거 파일을 정리하지 못해 설치를 멈췄습니다. 백업 폴더의 restore.cmd로 되돌리거나 파일 잠금을 푼 뒤 다시 설치해 주세요." /SD IDOK
+      ${EndIf}
+      SetErrorLevel 87
+      Quit
     ${EndIf}
   ${EndIf}
   Pop $R8
