@@ -5,8 +5,8 @@ Regenerate with: node scripts/generate-third-party-notices.mjs
 Verify with:     node scripts/generate-third-party-notices.mjs --check
 
 Application: ssgkimchi-hangeul-viewer@0.2.5
-Lockfile SHA-256: 7cfd23b90a90615d920a2dacc7fd0824d4ef89f9561dfe601b98889d9757eebe
-Inventory fingerprint: 9e29c5b1f632a8e5defd5fbaa066e259c4e344993388aaa49f75dde5987e812c
+Lockfile SHA-256: ad1bbbe2cde2d4d74c1ab9039c896dc18d6af4dc619dc091171e216492d98780
+Inventory fingerprint: 1653e7cdafd5b9f6c567b828f14c3bccdd0e5c278ae721342242879941a002bc
 
 SCOPE AND LIMITATIONS
 
@@ -35,7 +35,7 @@ or evidence that a release has received rights-holder or legal approval.
 ==============================================================================
 ELECTRON / CHROMIUM NOTICE REFERENCE
 ==============================================================================
-Component: Chromium runtime embedded in Electron (bundled with Electron 45.7.0)
+Component: Chromium runtime embedded in Electron (bundled with Electron 45.8.2)
 Source notice: node_modules/electron/dist/LICENSES.chromium.html
 Runtime reference: LICENSES.chromium.html beside the packaged Electron executable.
 The large HTML notice is referenced rather than duplicated in this text file.
@@ -10227,14 +10227,14 @@ License files: node_modules/docx-preview/LICENSE (SHA-256 0ed0b35bd10cb0d990fbec
 ----- END node_modules/docx-preview/LICENSE -----
 
 ------------------------------------------------------------------------------
-dompurify@3.4.14
+dompurify@3.5.1
 ------------------------------------------------------------------------------
 Package path: node_modules/dompurify
 Scope: declared-production-closure
-PURL: pkg:npm/dompurify@3.4.14
+PURL: pkg:npm/dompurify@3.5.1
 License metadata: (MPL-2.0 OR Apache-2.0)
-Integrity: sha512-dVoH9z+MY+C9IilgGCk3YfFqjLi3fChm2OiKJMzh6axrJ5qwxqWaZamgmHrpv22CN/KdbZJuGEGgfQoL00LTdg==
-Resolved archive: https://registry.npmjs.org/dompurify/-/dompurify-3.4.14.tgz
+Integrity: sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==
+Resolved archive: https://registry.npmjs.org/dompurify/-/dompurify-3.5.1.tgz
 License files: node_modules/dompurify/LICENSE (SHA-256 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30), node_modules/dompurify/LICENSE-MPL (SHA-256 fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85)
 
 ----- BEGIN node_modules/dompurify/LICENSE -----
@@ -10819,14 +10819,14 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 ----- END node_modules/dompurify/LICENSE-MPL -----
 
 ------------------------------------------------------------------------------
-electron@45.7.0
+electron@45.8.2
 ------------------------------------------------------------------------------
 Package path: node_modules/electron
 Scope: shipped-electron-runtime
-PURL: pkg:npm/electron@45.7.0
+PURL: pkg:npm/electron@45.8.2
 License metadata: MIT
-Integrity: sha512-NLIUxheb2Q0rw7f046PrNmL/ZcS16PVq3baFNS2qBkfnvB6W2KQc6vYxaUlbmWHHlQI7zagLGajCxzaXRwCxxw==
-Resolved archive: https://registry.npmjs.org/electron/-/electron-45.7.0.tgz
+Integrity: sha512-m8Nk0X0bvjDBzMiFaOAW55ZuL/Bd8E76RpWfKCLDnQSNck+pVjAVybLfSAd5ju6boPpZsetOKpTs/7/RND9mTQ==
+Resolved archive: https://registry.npmjs.org/electron/-/electron-45.8.2.tgz
 License files: node_modules/electron/LICENSE (SHA-256 5154e165bd6c2cc0cfbcd8916498c7abab0497923bafcd5cb07673fe8480087d)
 
 ----- BEGIN node_modules/electron/LICENSE -----
