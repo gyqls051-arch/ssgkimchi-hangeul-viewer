@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findMatchSpans } from '../../src/renderer/src/viewers/pdf/findHighlight'
+import { findMatchSpans, locateMatches } from '../../src/renderer/src/viewers/pdf/findHighlight'
 import { openFailureProblem } from '../../src/renderer/src/shell/openFailureProblem'
 
 describe('PDF 찾기 일치 범위', () => {
@@ -19,6 +19,27 @@ describe('PDF 찾기 일치 범위', () => {
     ])
     expect(findMatchSpans('abc', '')).toEqual([])
     expect(findMatchSpans('abc', 'zz')).toEqual([])
+  })
+
+  it('조각 경계를 넘는 검색어를 조각별 위치로 바꾼다', () => {
+    // 검색 인덱스(search.ts)와 같이 조각을 공백 하나로 이어 찾는다.
+    expect(locateMatches(['싹싹', '뷰어'], '싹싹 뷰어')).toEqual([
+      { start: { index: 0, offset: 0 }, end: { index: 1, offset: 2 } }
+    ])
+    expect(locateMatches(['foo', 'bar'], 'o b')).toEqual([
+      { start: { index: 0, offset: 2 }, end: { index: 1, offset: 1 } }
+    ])
+    expect(locateMatches(['foo', 'bar', 'baz'], 'bar baz')).toEqual([
+      { start: { index: 1, offset: 0 }, end: { index: 2, offset: 3 } }
+    ])
+  })
+
+  it('한 조각 안의 일치와 없는 일치는 그대로 처리한다', () => {
+    expect(locateMatches(['abc def', 'ghi'], 'DEF')).toEqual([
+      { start: { index: 0, offset: 4 }, end: { index: 0, offset: 7 } }
+    ])
+    expect(locateMatches(['foo', 'bar'], 'foobar')).toEqual([])
+    expect(locateMatches(['foo', 'bar'], '')).toEqual([])
   })
 })
 

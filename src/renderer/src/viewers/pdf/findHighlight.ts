@@ -61,37 +61,45 @@ function textNodesOf(container: HTMLElement): Text[] {
   return nodes
 }
 
-interface NodeStart {
-  node: Text
-  start: number
+export interface NodePosition {
+  index: number
+  offset: number
 }
 
-function locateStart(spans: NodeStart[], pos: number): { node: Text; offset: number } | null {
-  for (const { node, start } of spans) {
-    if (pos < start + node.data.length) return { node, offset: pos - start }
+export interface NodeMatch {
+  start: NodePosition
+  end: NodePosition
+}
+
+function locatePosition(spans: Array<{ start: number; end: number }>, pos: number, isEnd: boolean): NodePosition | null {
+  for (let index = 0; index < spans.length; index++) {
+    const { start, end } = spans[index]
+    if (isEnd ? pos <= end : pos < end) {
+      return { index, offset: Math.max(0, Math.min(pos - start, end - start)) }
+    }
   }
   return null
 }
 
-function locateEnd(spans: NodeStart[], pos: number): { node: Text; offset: number } | null {
-  for (const { node, start } of spans) {
-    if (pos <= start + node.data.length) return { node, offset: pos - start }
+/**
+ * 텍스트 조각들을 공백 하나로 이어(검색 인덱스와 같은 규칙) 일치 위치를 조각별 시작/끝 위치로 바꾼다.
+ * 조각 경계를 넘는 검색어도 찾을 수 있다.
+ */
+export function locateMatches(nodes: readonly string[], query: string): NodeMatch[] {
+  const spans: Array<{ start: number; end: number }> = []
+  let full = ''
+  for (const text of nodes) {
+    if (spans.length > 0) full += ' '
+    spans.push({ start: full.length, end: full.length + text.length })
+    full += text
   }
-  return null
-}
-
-function createRange(spans: NodeStart[], start: number, end: number): Range | null {
-  const from = locateStart(spans, start)
-  const to = locateEnd(spans, end)
-  if (!from || !to) return null
-  const range = document.createRange()
-  try {
-    range.setStart(from.node, from.offset)
-    range.setEnd(to.node, to.offset)
-  } catch {
-    return null
+  const matches: NodeMatch[] = []
+  for (const match of findMatchSpans(full, query.trim())) {
+    const start = locatePosition(spans, match.start, false)
+    const end = locatePosition(spans, match.end, true)
+    if (start && end) matches.push({ start, end })
   }
-  return range.collapsed ? null : range
+  return matches
 }
 
 /** 이 쪽 텍스트 레이어에서 query 와 일치하는 부분을 표시한다. active 면 현재 결과 쪽으로 더 진하게 표시한다. */
@@ -106,21 +114,24 @@ export function applyFindHighlight(
   if (!trimmed) return
   const nodes = textNodesOf(container)
   if (nodes.length === 0) return
-  const spans: NodeStart[] = []
-  let full = ''
-  for (const node of nodes) {
-    spans.push({ node, start: full.length })
-    full += node.data
-  }
-  const matches = findMatchSpans(full, trimmed)
+  const matches = locateMatches(
+    nodes.map((node) => node.data),
+    trimmed
+  )
   if (matches.length === 0) return
   const highlightApi = getApi()
   if (!highlightApi) return
   const matchRanges: Range[] = []
   const activeRanges: Range[] = []
   for (const match of matches) {
-    const range = createRange(spans, match.start, match.end)
-    if (!range) continue
+    const range = document.createRange()
+    try {
+      range.setStart(nodes[match.start.index], match.start.offset)
+      range.setEnd(nodes[match.end.index], match.end.offset)
+    } catch {
+      continue
+    }
+    if (range.collapsed) continue
     matchRanges.push(range)
     if (active) activeRanges.push(range)
   }
