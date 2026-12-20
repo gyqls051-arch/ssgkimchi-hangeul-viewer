@@ -19,6 +19,7 @@ import {
 import { allowDevRenderer, isTrustedIpcEvent } from './rendererTrust'
 import { PREVIEW_OFF_EXT } from '../shared/openFailure'
 import { UpdateManager, registerUpdateIpc } from './updateManager'
+import { scheduleWindowShow } from './windowShow'
 
 const isDev = !app.isPackaged
 const READY_TIMEOUT_MS = 10_000
@@ -253,12 +254,7 @@ function createWindow(state: WindowState): void {
   exitPromptPending = false
   recoveryAttempts = []
 
-  if (state.maximized) win.maximize()
-  win.once('ready-to-show', () => {
-    if (win.isDestroyed()) return
-    if (offscreenTest) win.showInactive()
-    else win.show()
-  })
+  scheduleWindowShow(win, { maximized: !!state.maximized, offscreen: offscreenTest })
 
   win.on('close', (event) => {
     saveBounds(win)
