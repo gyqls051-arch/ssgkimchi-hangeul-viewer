@@ -144,7 +144,9 @@ describe('Windows 파일 연결 설치 동작', () => {
     const guard = readFileSync(join(root, 'resources', 'safe-install-guard.nsh'), 'utf8')
     expect(builder).toContain('afterSign: scripts/installed-file-manifest.cjs')
     expect(nsis).toContain('!include "safe-install-guard.nsh"')
-    expect(nsis).toMatch(/!macro customInit[\s\S]*!insertmacro SSAK_CHECK_INSTALL_DESTINATION\s+!macroend/)
+    const customInit = nsis.match(/!macro customInit[\s\S]*?!macroend/)?.[0] ?? ''
+    expect(customInit).not.toContain('SSAK_PREPARE_INSTALL')
+    expect(guard).toMatch(/!macro customCheckAppRunning\s+!insertmacro IS_POWERSHELL_AVAILABLE\s+!insertmacro _CHECK_APP_RUNNING\s+!ifndef BUILD_UNINSTALLER\s+!insertmacro SSAK_PREPARE_INSTALL/)
     expect(guard).toContain('ReadRegStr $0 HKCU "${UNINSTALL_REGISTRY_KEY}" UninstallString')
     expect(guard).toMatch(/SetErrorLevel 87\s+Quit/)
     expect(guard).toMatch(/!macro customRemoveFiles\s+!insertmacro SSAK_RUN_FILE_GUARD RemoveOwned/)
