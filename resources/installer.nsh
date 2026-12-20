@@ -16,39 +16,39 @@
   StrCpy $isForceCurrentInstall "1"
 !macroend
 
-; $R0 의 명령 끝이 주어진 앱 실행 파일을 여는 모양인지 본다. 결과는 $R9 에 누적한다.
+; customInit 에서 기억해 두는 이전 설치 폴더(HKCU InstallLocation). 새 설치가 이 값을 덮어쓴다.
+; 제거기 빌드에서는 쓰지 않으므로 선언하지 않는다(미사용 변수 경고가 오류가 된다).
+!ifndef BUILD_UNINSTALLER
+Var ssakPrevInstallDir
+!endif
+
+; $R0 의 명령이 주어진 설치 폴더 안의 실행 파일을 여는 모양이면 $R9 를 "1" 로 둔다.
 ; 공개 0.2.2 는 실행 파일 경로를 따옴표로 감싸지 않았고, 이후 수동 등록은 감쌌을 수 있어 둘 다 본다.
-!macro SSGKIMCHI_COMMAND_ENDS_WITH_APP_EXE EXEFILENAME
-  ; …\name.exe "%1"
-  StrCpy $R1 "\${EXEFILENAME} $\"%1$\""
-  StrLen $R3 $R1
-  IntOp $R4 $R2 - $R3
-  ${If} $R4 >= 0
-    StrCpy $R5 $R0 $R3 $R4
-    ${If} $R5 == $R1
+!macro SSGKIMCHI_COMMAND_MATCHES_EXE EXEFILENAME FOLDER
+  ${If} "${FOLDER}" != ""
+    StrCpy $R1 `"${FOLDER}\${EXEFILENAME}" "%1"`
+    ${If} $R0 == $R1
       StrCpy $R9 "1"
     ${EndIf}
-  ${EndIf}
-
-  ; …\name.exe" "%1"  (실행 파일 경로 전체가 따옴표 안에 있는 경우의 끝)
-  StrCpy $R1 "\${EXEFILENAME}$\" $\"%1$\""
-  StrLen $R3 $R1
-  IntOp $R4 $R2 - $R3
-  ${If} $R4 >= 0
-    StrCpy $R5 $R0 $R3 $R4
-    ${If} $R5 == $R1
+    StrCpy $R1 `${FOLDER}\${EXEFILENAME} "%1"`
+    ${If} $R0 == $R1
       StrCpy $R9 "1"
     ${EndIf}
   ${EndIf}
 !macroend
 
-; $R0 의 명령 끝이 현재 실행 파일 또는 0.2.5 까지의 실행 파일을 여는 모양인지 본다.
-; 결과는 $R9("1" 또는 "0"). 실행 파일 이름이 바뀐 덮어쓰기 설치에서도 옛 연결을 놓치지 않게 한다.
+; $R0 의 명령 전체가 지금($INSTDIR) 또는 이전 뷰어 설치 폴더(HKCU·HKLM InstallLocation) 안의
+; 우리 실행 파일(현재 이름 또는 0.2.5 까지의 이름)을 여는 모양일 때만 $R9("1" 또는 "0").
+; 같은 이름의 exe 가 다른 폴더에 있거나 별도 명령이면 건드리지 않는다.
 !macro SSGKIMCHI_COMMAND_POINTS_TO_APP
   StrCpy $R9 "0"
-  StrLen $R2 $R0
-  !insertmacro SSGKIMCHI_COMMAND_ENDS_WITH_APP_EXE "${APP_EXECUTABLE_FILENAME}"
-  !insertmacro SSGKIMCHI_COMMAND_ENDS_WITH_APP_EXE "${SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME}"
+  ReadRegStr $R2 HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
+  !insertmacro SSGKIMCHI_COMMAND_MATCHES_EXE "${APP_EXECUTABLE_FILENAME}" "$INSTDIR"
+  !insertmacro SSGKIMCHI_COMMAND_MATCHES_EXE "${SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME}" "$INSTDIR"
+  !insertmacro SSGKIMCHI_COMMAND_MATCHES_EXE "${APP_EXECUTABLE_FILENAME}" "$ssakPrevInstallDir"
+  !insertmacro SSGKIMCHI_COMMAND_MATCHES_EXE "${SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME}" "$ssakPrevInstallDir"
+  !insertmacro SSGKIMCHI_COMMAND_MATCHES_EXE "${APP_EXECUTABLE_FILENAME}" "$R2"
+  !insertmacro SSGKIMCHI_COMMAND_MATCHES_EXE "${SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME}" "$R2"
 !macroend
 
 ; 공개 0.2.2 의 generic ProgID 가 아직 우리 실행 파일을 가리킬 때만 정리한다.
@@ -138,17 +138,27 @@
 !macroend
 
 !macro customInit
-  ; 예전에 "모든 사용자"로 설치한 싹싹뷰어(HKLM)가 있으면 새로 설치하지 않고 멈춘다.
-  ; 설정·최근 파일은 사용자 데이터 폴더(%APPDATA%\싹싹김치 한글뷰어)에 있어 제거해도 남는다.
+  ; 이전 설치 폴더(HKCU)를 기억해 둔다. 곧 registryAddInstallInfo 가 새 경로로 덮어쓴다.
+  ReadRegStr $ssakPrevInstallDir HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
+
+  ; 싹싹뷰어는 현재 사용자용으로만 설치한다. /allusers 요청, 관리자 권한 실행,
+  ; 예전 모든 사용자용 설치(HKLM 제거 정보의 UninstallString)가 있으면 옛 제거기를 부르기 전에
+  ; 안내하고 멈춘다. 설정·최근 파일은 사용자 데이터 폴더(%APPDATA%\싹싹김치 한글뷰어)에 있어 남는다.
+  ; HKLM 에 InstallLocation 만 남고 앱 목록 항목(UninstallString)이 없으면 막지 않고 현재 사용자로 돌린다.
   ReadRegStr $0 HKLM "${UNINSTALL_REGISTRY_KEY}" UninstallString
-  ReadRegStr $1 HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
   ${If} $0 != ""
-  ${OrIf} $1 != ""
+  ${OrIf} ${isForAllUsers}
+  ${OrIf} ${UAC_IsAdmin}
     ${IfNot} ${Silent}
-      MessageBox MB_OK|MB_ICONINFORMATION|MB_SETFOREGROUND "예전에 모든 사용자용으로 설치한 싹싹뷰어가 있어요. 설정 > 앱에서 먼저 제거한 뒤 다시 실행해 주세요. 설정과 최근 파일은 그대로 남아요." /SD IDOK
+      MessageBox MB_OK|MB_ICONINFORMATION|MB_SETFOREGROUND "싹싹뷰어는 현재 사용자용으로만 설치할 수 있어요. 관리자 권한으로 실행했거나 예전에 모든 사용자용으로 설치한 적이 있으면 설정 > 앱에서 제거한 뒤 관리자 권한 없이 다시 실행해 주세요. 설정과 최근 파일은 그대로 남아요." /SD IDOK
     ${EndIf}
     SetErrorLevel ${SSGKIMCHI_EXIT_PER_MACHINE}
     Quit
+  ${EndIf}
+  ${If} $installMode == "all"
+    StrCpy $hasPerMachineInstallation "0"
+    StrCpy $hasPerUserInstallation "1"
+    !insertmacro setInstallModePerUser
   ${EndIf}
 !macroend
 
