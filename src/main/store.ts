@@ -261,68 +261,6 @@ export function saveWindowStateSync(state: WindowState): void {
   }
 }
 
-/* ── 업데이트 설치 handoff 상태 ───────────── */
-const UPDATE_INSTALL_FILE = 'update-install-pending.json'
-const STABLE_VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u
-
-interface UpdateInstallMarker {
-  fromVersion: string
-  targetVersion: string
-  attemptedAt: number
-}
-
-function normalizeUpdateInstallMarker(value: unknown): UpdateInstallMarker | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-  const marker = value as Record<string, unknown>
-  if (
-    typeof marker.fromVersion !== 'string' ||
-    !STABLE_VERSION_PATTERN.test(marker.fromVersion) ||
-    typeof marker.targetVersion !== 'string' ||
-    !STABLE_VERSION_PATTERN.test(marker.targetVersion) ||
-    typeof marker.attemptedAt !== 'number' ||
-    !Number.isSafeInteger(marker.attemptedAt) ||
-    marker.attemptedAt < 0
-  ) {
-    return null
-  }
-  return {
-    fromVersion: marker.fromVersion,
-    targetVersion: marker.targetVersion,
-    attemptedAt: marker.attemptedAt
-  }
-}
-
-export async function saveUpdateInstallMarker(
-  fromVersion: string,
-  targetVersion: string
-): Promise<void> {
-  if (!STABLE_VERSION_PATTERN.test(fromVersion) || !STABLE_VERSION_PATTERN.test(targetVersion)) {
-    throw new Error('Update install marker requires stable versions')
-  }
-  await writeJsonAtomic(UPDATE_INSTALL_FILE, {
-    fromVersion,
-    targetVersion,
-    attemptedAt: Date.now()
-  } satisfies UpdateInstallMarker)
-}
-
-export async function clearUpdateInstallMarker(): Promise<void> {
-  await unlink(filePath(UPDATE_INSTALL_FILE)).catch((error: unknown) => {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-  })
-}
-
-/** 이전 handoff가 같은 버전으로 돌아왔으면 1회 실패로 보고하고 marker를 소비한다. */
-export async function reconcileUpdateInstallMarker(currentVersion: string): Promise<boolean> {
-  const marker = normalizeUpdateInstallMarker(await readJsonUnknown(UPDATE_INSTALL_FILE))
-  if (!marker) {
-    await clearUpdateInstallMarker()
-    return false
-  }
-  await clearUpdateInstallMarker()
-  return marker.fromVersion === currentVersion && marker.targetVersion !== currentVersion
-}
-
 /* ── 설정 ────────────────────────────────── */
 const SETTINGS_FILE = 'settings.json'
 

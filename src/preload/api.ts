@@ -105,6 +105,7 @@ export type UpdateErrorCode =
   | 'policy'
   | 'configuration'
   | 'install'
+  | 'disk'
   | 'internal'
 
 /** 새 버전 알림 설정 (settings.json) */
@@ -133,6 +134,10 @@ export interface UpdateSnapshot {
   cancelRequested?: boolean
   errorCode?: UpdateErrorCode
   retryAt?: number
+  /** 지난 설치를 끝내지 못했고 받아 둔 설치 파일로 다시 설치할 수 있다. */
+  canReinstall?: boolean
+  /** 방금 앱 안 업데이트로 이 버전이 됐다(설치 프로그램의 완료 표시와 지금 버전이 같을 때만). */
+  updatedTo?: string
 }
 
 /** contextBridge로 렌더러에 노출되는 화이트리스트 API (1메서드 = 1동작) */
@@ -219,6 +224,8 @@ export interface ViewerApi {
   cancelUpdateDownload(): Promise<UpdateSnapshot | null>
   /** 다운로드된 업데이트의 native 확인·설치를 요청한다. */
   installUpdate(): Promise<UpdateSnapshot | null>
+  /** 지난 설치를 끝내지 못했을 때 받아 둔 설치 파일로 다시 설치한다. 파일 경로는 화면에 오지 않는다. */
+  reinstallUpdate(): Promise<UpdateSnapshot | null>
   /** 업데이트 상태 변경 구독. @returns 해제 함수 */
   onUpdateState(cb: (snapshot: UpdateSnapshot) => void): () => void
   /** 네이티브 메뉴가 업데이트 화면 표시를 요청할 때 구독. @returns 해제 함수 */
