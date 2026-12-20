@@ -8,6 +8,7 @@
 !define SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME "싹싹김치 한글뷰어.exe"
 !define SSGKIMCHI_LEGACY_UNINSTALL_FILENAME "Uninstall 싹싹김치 한글뷰어.exe"
 
+
 ; 예전에 "모든 사용자"로 설치한 싹싹뷰어(HKLM 제거 정보)가 있으면 설치하지 않고 이 코드로 끝낸다.
 !define SSGKIMCHI_EXIT_PER_MACHINE 5
 
@@ -208,7 +209,6 @@ Var ssakPrevInstallDir
     StrCpy $hasPerUserInstallation "1"
     !insertmacro setInstallModePerUser
   ${EndIf}
-  !insertmacro SSAK_PREPARE_INSTALL
 !macroend
 
 !macro customInstall
