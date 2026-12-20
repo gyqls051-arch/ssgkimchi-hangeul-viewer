@@ -288,7 +288,12 @@ function dropOldDownloads(root) {
   if (!fs.existsSync(root) || isReparse(root)) return
   for (const name of fs.readdirSync(root)) {
     const dir = path.join(root, name)
-    if (name.startsWith('verified-') && !isReparse(dir)) fs.rmSync(dir, { recursive: true, force: true })
+    if (!name.startsWith('verified-') || isReparse(dir)) continue
+    try {
+      fs.rmSync(dir, { recursive: true, force: true })
+    } catch {
+      // 설치 프로그램이 아직 쥐고 있는 파일이면 지우지 못한다. 다음에 받을 때 오래된 캐시로 정리된다.
+    }
   }
 }
 
