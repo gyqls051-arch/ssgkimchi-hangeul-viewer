@@ -2,7 +2,7 @@
   "$schema": "https://cyclonedx.org/schema/bom-1.6.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:9e29c5b1-f632-58e5-9efd-5fbaa066e259",
+  "serialNumber": "urn:uuid:1653e7cd-afd5-59f6-8567-b828f14c3bcc",
   "version": 1,
   "metadata": {
     "tools": {
@@ -40,7 +40,7 @@
       },
       {
         "name": "ssgkimchi:inventory:fingerprint",
-        "value": "9e29c5b1f632a8e5defd5fbaa066e259c4e344993388aaa49f75dde5987e812c"
+        "value": "1653e7cdafd5b9f6c567b828f14c3bccdd0e5c278ae721342242879941a002bc"
       },
       {
         "name": "ssgkimchi:inventory:lockfile",
@@ -48,7 +48,7 @@
       },
       {
         "name": "ssgkimchi:inventory:lockfile-sha256",
-        "value": "7cfd23b90a90615d920a2dacc7fd0824d4ef89f9561dfe601b98889d9757eebe"
+        "value": "ad1bbbe2cde2d4d74c1ab9039c896dc18d6af4dc619dc091171e216492d98780"
       },
       {
         "name": "ssgkimchi:inventory:scope",
@@ -115,7 +115,7 @@
       "type": "framework",
       "bom-ref": "asset:electron:chromium-runtime",
       "name": "Chromium runtime embedded in Electron",
-      "version": "bundled with Electron 45.7.0",
+      "version": "bundled with Electron 45.8.2",
       "licenses": [
         {
           "license": {
@@ -1489,10 +1489,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "npm:dompurify@3.4.14:node_modules/dompurify",
+      "bom-ref": "npm:dompurify@3.5.1:node_modules/dompurify",
       "name": "dompurify",
-      "version": "3.4.14",
-      "purl": "pkg:npm/dompurify@3.4.14",
+      "version": "3.5.1",
+      "purl": "pkg:npm/dompurify@3.5.1",
       "licenses": [
         {
           "expression": "(MPL-2.0 OR Apache-2.0)"
@@ -1521,7 +1521,7 @@
         },
         {
           "name": "ssgkimchi:npm:integrity",
-          "value": "sha512-dVoH9z+MY+C9IilgGCk3YfFqjLi3fChm2OiKJMzh6axrJ5qwxqWaZamgmHrpv22CN/KdbZJuGEGgfQoL00LTdg=="
+          "value": "sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg=="
         },
         {
           "name": "ssgkimchi:notices:license-files",
@@ -1531,13 +1531,13 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "755A07F73F8C63E0BD22296018293761F16A8CB8B77C2866D8E88A24CCE1E9AC6B279AB0C6A59A65A9A0987AE9BF6D8237F29D6D926E1841A07D0A0BD342D376"
+          "content": "F5F45333440985A483CD1DB2E189B9F405B7277C2F348B10AC54260E2942B04C4403F0DA92CDADE545E1EF9B44DFC3C1EEFF12DBFDFE24FD544FCF59A3D62F12"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/dompurify/-/dompurify-3.4.14.tgz"
+          "url": "https://registry.npmjs.org/dompurify/-/dompurify-3.5.1.tgz"
         }
       ]
     },
@@ -1599,10 +1599,10 @@
     },
     {
       "type": "framework",
-      "bom-ref": "npm:electron@45.7.0:node_modules/electron",
+      "bom-ref": "npm:electron@45.8.2:node_modules/electron",
       "name": "electron",
-      "version": "45.7.0",
-      "purl": "pkg:npm/electron@45.7.0",
+      "version": "45.8.2",
+      "purl": "pkg:npm/electron@45.8.2",
       "licenses": [
         {
           "license": {
@@ -1633,7 +1633,7 @@
         },
         {
           "name": "ssgkimchi:npm:integrity",
-          "value": "sha512-NLIUxheb2Q0rw7f046PrNmL/ZcS16PVq3baFNS2qBkfnvB6W2KQc6vYxaUlbmWHHlQI7zagLGajCxzaXRwCxxw=="
+          "value": "sha512-m8Nk0X0bvjDBzMiFaOAW55ZuL/Bd8E76RpWfKCLDnQSNck+pVjAVybLfSAd5ju6boPpZsetOKpTs/7/RND9mTQ=="
         },
         {
           "name": "ssgkimchi:notices:license-files",
@@ -1643,13 +1643,13 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "34B214C6179BD90D2BC3B7F4E3A3EB3662FF65C4B5E8F56ADDB685352DAA0647E7BC1E96D8A41CEAF63169495B9961C795023BCDA80B19A8C2C736974700B1C7"
+          "content": "9BC364D17D1BBE30C1CCC88568E016E7966E2FF05DF04EFA46959F2822C39D048D724FA9563015C9B2DF4807798EEE9BA0FA59B1EB4E2A94ECFFBFD1343F664D"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/electron/-/electron-45.7.0.tgz"
+          "url": "https://registry.npmjs.org/electron/-/electron-45.8.2.tgz"
         }
       ]
     },
@@ -7146,9 +7146,9 @@
         "npm:@rhwp/core@0.7.19:node_modules/@rhwp/core",
         "npm:@silurus/ooxml@0.91.2:node_modules/@silurus/ooxml",
         "npm:docx-preview@0.3.7:node_modules/docx-preview",
-        "npm:dompurify@3.4.14:node_modules/dompurify",
+        "npm:dompurify@3.5.1:node_modules/dompurify",
         "npm:electron-updater@6.8.9:node_modules/electron-updater",
-        "npm:electron@45.7.0:node_modules/electron",
+        "npm:electron@45.8.2:node_modules/electron",
         "npm:pdfjs-dist@6.3.289:node_modules/pdfjs-dist",
         "npm:react-dom@19.2.7:node_modules/react-dom",
         "npm:react@19.2.7:node_modules/react",
@@ -7469,7 +7469,7 @@
       ]
     },
     {
-      "ref": "npm:dompurify@3.4.14:node_modules/dompurify",
+      "ref": "npm:dompurify@3.5.1:node_modules/dompurify",
       "dependsOn": [
         "npm:@types/trusted-types@2.0.7:node_modules/@types/trusted-types"
       ]
@@ -7488,7 +7488,7 @@
       ]
     },
     {
-      "ref": "npm:electron@45.7.0:node_modules/electron",
+      "ref": "npm:electron@45.8.2:node_modules/electron",
       "dependsOn": [
         "asset:electron:chromium-runtime"
       ]
