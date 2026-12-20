@@ -98,26 +98,31 @@ describe('Windows 파일 연결 설치 동작', () => {
     expect(nsis.match(/^!macro customInstallmode$/imu)).toHaveLength(1)
   })
 
-  it('모든 사용자 설치 요청·모든 사용자 모드·관리자 실행은 옛 제거기를 부르기 전에 안내하고 멈춘다', () => {
+  it('예전 모든 사용자용 설치나 /allusers 요청만 옛 제거기를 부르기 전에 안내하고 멈춘다', () => {
     expect(nsis).toContain('!define SSGKIMCHI_EXIT_PER_MACHINE 5')
-    expect(nsis).toContain(
-      '싹싹뷰어는 현재 사용자용으로만 설치할 수 있어요. 관리자 권한으로 실행했거나 예전에 모든 사용자용으로 설치한 적이 있으면 설정 > 앱에서 제거한 뒤 관리자 권한 없이 다시 실행해 주세요. 설정과 최근 파일은 그대로 남아요.'
-    )
-    expect(nsis).toContain('${IfNot} ${Silent}')
-    expect(nsis).toContain('SetErrorLevel ${SSGKIMCHI_EXIT_PER_MACHINE}')
     const from = nsis.indexOf('!macro customInit')
     const init = nsis.slice(from, nsis.indexOf('!macro customInstall\n', from))
     expect(init).toContain('ReadRegStr $0 HKLM "${UNINSTALL_REGISTRY_KEY}" UninstallString')
-    expect(init).toContain('${OrIf} ${isForAllUsers}')
-    expect(init).toContain('${OrIf} ${UAC_IsAdmin}')
+    expect(init).toContain(
+      '예전에 모든 사용자용으로 설치한 싹싹뷰어가 있어요. 설정 > 앱에서 먼저 제거한 뒤 다시 실행해 주세요. 설정은 그대로 남아요.'
+    )
+    expect(init).toContain('이 앱은 지금 사용자용으로만 설치할 수 있어요.')
+    expect(init).toContain('${If} ${isForAllUsers}')
+    expect(init).toContain('${IfNot} ${Silent}')
+    expect(init.match(/SetErrorLevel \$\{SSGKIMCHI_EXIT_PER_MACHINE\}/gu)).toHaveLength(2)
     expect(init.indexOf('ReadRegStr $0 HKLM')).toBeLessThan(init.indexOf('SetErrorLevel ${SSGKIMCHI_EXIT_PER_MACHINE}'))
+  })
+
+  it('관리자 권한 실행은 막지 않는다(UAC를 끈 PC·기본 Administrator 계정에서도 설치)', () => {
+    expect(nsis).not.toContain('UAC_IsAdmin')
   })
 
   it('HKLM에 설치 위치만 남고 제거 정보가 없으면 막지 않고 현재 사용자 모드로 돌린다', () => {
     const from = nsis.indexOf('!macro customInit')
     const init = nsis.slice(from, nsis.indexOf('!macro customInstall\n', from))
     expect(init).not.toContain('HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation')
-    expect(init.indexOf('SetErrorLevel ${SSGKIMCHI_EXIT_PER_MACHINE}')).toBeLessThan(init.indexOf('${If} $installMode == "all"'))
+    const lastErrorLevel = init.lastIndexOf('SetErrorLevel ${SSGKIMCHI_EXIT_PER_MACHINE}')
+    expect(lastErrorLevel).toBeLessThan(init.indexOf('${If} $installMode == "all"'))
     expect(init).toContain('StrCpy $hasPerMachineInstallation "0"')
     expect(init).toContain('StrCpy $hasPerUserInstallation "1"')
     expect(init).toContain('!insertmacro setInstallModePerUser')

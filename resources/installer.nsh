@@ -141,16 +141,22 @@ Var ssakPrevInstallDir
   ; 이전 설치 폴더(HKCU)를 기억해 둔다. 곧 registryAddInstallInfo 가 새 경로로 덮어쓴다.
   ReadRegStr $ssakPrevInstallDir HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
 
-  ; 싹싹뷰어는 현재 사용자용으로만 설치한다. /allusers 요청, 관리자 권한 실행,
-  ; 예전 모든 사용자용 설치(HKLM 제거 정보의 UninstallString)가 있으면 옛 제거기를 부르기 전에
-  ; 안내하고 멈춘다. 설정·최근 파일은 사용자 데이터 폴더(%APPDATA%\싹싹김치 한글뷰어)에 있어 남는다.
-  ; HKLM 에 InstallLocation 만 남고 앱 목록 항목(UninstallString)이 없으면 막지 않고 현재 사용자로 돌린다.
+  ; 싹싹뷰어는 현재 사용자용으로만 설치한다. 예전 모든 사용자용 설치(HKLM 제거 정보의 UninstallString)가
+  ; 있거나 /allusers 를 요청하면 옛 제거기를 부르기 전에 안내하고 멈춘다. 설정은 사용자 데이터 폴더
+  ; (%APPDATA%\싹싹김치 한글뷰어)에 있어 남는다. 관리자 권한 실행은 막지 않는다(UAC 를 끈 PC·기본
+  ; Administrator 계정에서도 현재 사용자용으로 설치할 수 있게). HKLM 에 InstallLocation 만 남고
+  ; 앱 목록 항목(UninstallString)이 없으면 막지 않고 현재 사용자 모드로 돌린다.
   ReadRegStr $0 HKLM "${UNINSTALL_REGISTRY_KEY}" UninstallString
   ${If} $0 != ""
-  ${OrIf} ${isForAllUsers}
-  ${OrIf} ${UAC_IsAdmin}
     ${IfNot} ${Silent}
-      MessageBox MB_OK|MB_ICONINFORMATION|MB_SETFOREGROUND "싹싹뷰어는 현재 사용자용으로만 설치할 수 있어요. 관리자 권한으로 실행했거나 예전에 모든 사용자용으로 설치한 적이 있으면 설정 > 앱에서 제거한 뒤 관리자 권한 없이 다시 실행해 주세요. 설정과 최근 파일은 그대로 남아요." /SD IDOK
+      MessageBox MB_OK|MB_ICONINFORMATION|MB_SETFOREGROUND "예전에 모든 사용자용으로 설치한 싹싹뷰어가 있어요. 설정 > 앱에서 먼저 제거한 뒤 다시 실행해 주세요. 설정은 그대로 남아요." /SD IDOK
+    ${EndIf}
+    SetErrorLevel ${SSGKIMCHI_EXIT_PER_MACHINE}
+    Quit
+  ${EndIf}
+  ${If} ${isForAllUsers}
+    ${IfNot} ${Silent}
+      MessageBox MB_OK|MB_ICONINFORMATION|MB_SETFOREGROUND "이 앱은 지금 사용자용으로만 설치할 수 있어요." /SD IDOK
     ${EndIf}
     SetErrorLevel ${SSGKIMCHI_EXIT_PER_MACHINE}
     Quit
