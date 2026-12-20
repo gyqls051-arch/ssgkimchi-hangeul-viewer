@@ -126,7 +126,9 @@ describe('저장 공간 검사(공용 파일)', () => {
   })
 
   it('임시 폴더 드라이브도 따로 본다 · 받은 뒤에는 받는 폴더를 다시 세지 않는다', () => {
-    expect(() => make({ tmp: 64 * MB + 8 * MB - 1 }).ensureSpace(release)).toThrow()
+    // 임시 폴더가 설치 폴더와 다른 드라이브면 설치 파일 + 설치된 크기 × 1.25 (400MB → 500MB)
+    expect(() => make({ tmp: 64 * MB + 8 * MB + 500 * MB - 1 }).ensureSpace(release)).toThrow()
+    expect(() => make({ tmp: 64 * MB + 8 * MB + 500 * MB }).ensureSpace(release)).not.toThrow()
     expect(() => make({ publisher: 10 }).ensureSpace(release, true)).not.toThrow()
     expect(() => make({ publisher: 10 }).ensureSpace(release)).toThrow()
   })
