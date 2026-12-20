@@ -1,6 +1,6 @@
 {
   "name": "ssgkimchi-hangeul-viewer",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "private": true,
   "description": "싹싹뷰어 — 한글(HWP/HWPX)·PDF·Word·Excel·PowerPoint(PPTX) 멀티포맷 문서 뷰어",
   "author": "싹싹김치",
