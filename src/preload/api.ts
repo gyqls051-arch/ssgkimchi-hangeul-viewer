@@ -134,6 +134,8 @@ export interface UpdateSnapshot {
   cancelRequested?: boolean
   errorCode?: UpdateErrorCode
   retryAt?: number
+  /** 저장 공간이 모자라 시작하지 못했다: 드라이브 이름(예: C:)과 더 필요한 바이트. */
+  shortage?: { drive: string; bytes: number }
   /** 지난 설치를 끝내지 못했고 받아 둔 설치 파일로 다시 설치할 수 있다. */
   canReinstall?: boolean
   /** 방금 앱 안 업데이트로 이 버전이 됐다(설치 프로그램의 완료 표시와 지금 버전이 같을 때만). */

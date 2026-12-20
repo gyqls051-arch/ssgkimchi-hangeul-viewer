@@ -12,7 +12,7 @@ const ERROR_MESSAGES: Record<UpdateErrorCode, string> = {
   policy: '안정 버전 업데이트 정책에 맞지 않아 적용을 차단했습니다.',
   configuration: '업데이트 보안 설정을 확인할 수 없어 요청을 차단했습니다.',
   install: '지난 업데이트 설치를 마치지 못했어요. 받아 둔 설치 파일로 다시 설치할 수 있어요.',
-  disk: '저장 공간이 부족해 업데이트를 받지 못했어요. 공간을 비운 뒤 다시 시도해 주세요.',
+  disk: '저장 공간이 부족해 업데이트를 시작하지 않았어요. 공간을 비운 뒤 다시 시도해 주세요.',
   internal: '업데이트를 처리하지 못했습니다. 공식 배포 페이지에서 직접 받아 주세요.'
 }
 
@@ -25,6 +25,20 @@ interface Props {
 /** 다시 확인할 수 있을 때까지 남은 초. 바로 할 수 있으면 0. */
 function waitSeconds(snapshot: UpdateSnapshot, now: number): number {
   return snapshot.retryAt ? Math.max(0, Math.ceil((snapshot.retryAt - now) / 1000)) : 0
+}
+
+/** 저장 공간이 모자라면 어느 드라이브에 얼마가 더 필요한지, 설치를 마치지 못했는데 받아 둔 파일이 없으면 새로 받으라고 알린다. */
+function errorMessage(snapshot: UpdateSnapshot): string {
+  const code = snapshot.errorCode ?? 'internal'
+  if (code === 'disk' && snapshot.shortage) {
+    const megabytes = Math.max(10, Math.ceil(snapshot.shortage.bytes / (10 * 1024 * 1024)) * 10)
+    const amount = megabytes >= 1024 ? `${(megabytes / 1024).toFixed(1)}GB` : `${megabytes}MB`
+    return `저장 공간이 부족해 업데이트를 시작하지 않았어요. ${snapshot.shortage.drive} 드라이브에 약 ${amount} 더 필요해요. 공간을 비운 뒤 다시 시도해 주세요.`
+  }
+  if (code === 'install' && !snapshot.canReinstall) {
+    return '지난 업데이트 설치를 마치지 못했어요. 공식 배포 페이지에서 설치 파일을 받아 다시 설치해 주세요.'
+  }
+  return ERROR_MESSAGES[code]
 }
 
 function statusText(snapshot: UpdateSnapshot, now: number): string {
@@ -49,7 +63,7 @@ function statusText(snapshot: UpdateSnapshot, now: number): string {
     case 'installing':
       return '앱을 종료하고 업데이트 설치를 시작합니다…'
     case 'error': {
-      const message = ERROR_MESSAGES[snapshot.errorCode ?? 'internal']
+      const message = errorMessage(snapshot)
       const seconds = waitSeconds(snapshot, now)
       return seconds > 0 ? `${message} 약 ${seconds}초 후 다시 확인할 수 있습니다.` : message
     }
