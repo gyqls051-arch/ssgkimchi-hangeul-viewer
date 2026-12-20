@@ -23,6 +23,15 @@ export default tseslint.config(
       globals: { ...globals.node }
     }
   },
+  // 세 앱이 같은 바이트로 쓰는 업데이트 공용 파일(CommonJS)
+  {
+    files: ['src/main/publisher-update.js'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: { ...globals.node }
+    },
+    rules: { '@typescript-eslint/no-require-imports': 'off' }
+  },
   // 렌더러: 브라우저 환경 + React Hooks 규칙
   {
     files: ['src/renderer/**/*.{ts,tsx}'],

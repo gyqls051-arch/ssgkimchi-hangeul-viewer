@@ -2,13 +2,7 @@ import { app, dialog, ipcMain, type BrowserWindow } from 'electron'
 import { fetchSmallJson } from './httpJson'
 import { isTrustedIpcEvent } from './rendererTrust'
 import { compareVersions, parseStableVersion, stableVersionFromRelease } from './version'
-import {
-  clearUpdateInstallMarker,
-  getUpdatePrefs,
-  reconcileUpdateInstallMarker,
-  saveUpdateInstallMarker,
-  saveUpdatePrefs
-} from './store'
+import { getUpdatePrefs, saveUpdatePrefs } from './store'
 import {
   DEFAULT_UPDATE_PREFS,
   plainReleaseNotes,
@@ -16,20 +10,20 @@ import {
   suppression
 } from '../shared/updatePrefs'
 import {
-  autoUpdater,
-  CancellationToken,
-  NsisUpdater,
-  type AppUpdater,
-  type ProgressInfo,
-  type UpdateDownloadedEvent,
-  type UpdateInfo,
-  type VerifyUpdateCodeSignature
-} from 'electron-updater'
-import { execFile, spawn } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { createReadStream, lstatSync, readFileSync, realpathSync } from 'node:fs'
-import { isAbsolute, join, relative } from 'node:path'
+  PublisherUpdater,
+  UpdateError,
+  atomicJson,
+  dropOldDownloads,
+  installedVersion,
+  updateOutcome,
+  type ProductConfig,
+  type UpdaterDeps,
+  type VerifiedRelease
+} from './publisher-update'
+import { readdirSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { version as developmentVersion } from '../../package.json'
+import productJson from './update-product.json'
 import releasePolicy from '../../release-policy.json'
 import type { UpdateErrorCode, UpdatePrefs, UpdateSnapshot } from '../preload/api'
 
@@ -47,271 +41,73 @@ function sampleRelease(): string | undefined {
   return app.isPackaged ? undefined : process.env['SSGKIMCHI_RELEASE_JSON']
 }
 
-interface UpdateManagerOptions {
+export interface UpdateManagerOptions {
   publish(snapshot: UpdateSnapshot): void
   prepareInstall(): void
   cancelInstallPreparation(): void
+  /** 시험·앱 연결용: 설정(공개키 포함)과 전송을 바꾼다. 없으면 update-product.json 과 공식 주소를 쓴다. */
+  product?: ProductConfig
+  updaterDeps?: UpdaterDeps
+  /** 업데이트 폴더. 없으면 사용자 데이터 폴더 아래 updates. */
+  root?: string
 }
 
-function isPlaceholder(value: string): boolean {
-  return /^(?:REPLACE|CONFIGURE|CHANGEME|TODO|__)/iu.test(value.trim()) || /[<>]/u.test(value)
-}
-
-function parseYamlScalar(value: string): string | null {
-  const trimmed = value.trim()
-  if (!trimmed || ['&', '*', '!', '|', '>', '{', '['].includes(trimmed[0])) return null
-  if (trimmed.startsWith("'")) {
-    if (!trimmed.endsWith("'")) return null
-    return trimmed.slice(1, -1).replace(/''/gu, "'")
-  }
-  if (trimmed.startsWith('"')) {
-    if (!trimmed.endsWith('"')) return null
-    try {
-      const parsed: unknown = JSON.parse(trimmed)
-      return typeof parsed === 'string' ? parsed : null
-    } catch {
-      return null
-    }
-  }
-  return trimmed.includes(' #') ? trimmed.slice(0, trimmed.indexOf(' #')).trimEnd() : trimmed
-}
-
-/** electron-builder가 생성한 app-update.yml에서 단일 게시자만 제한적으로 읽는다. */
-function readEmbeddedPublisherName(): string | null {
-  let source = ''
+/** 설치 프로그램이 있는 설치본인지(압축 푼 폴더·개발 실행이 아닌지). 설치 폴더에는 NSIS 제거 프로그램이 같이 있다. */
+function isInstalledLayout(): boolean {
   try {
-    source = readFileSync(join(process.resourcesPath, 'app-update.yml'), 'utf8')
+    return readdirSync(dirname(process.execPath)).some((name) => /^Uninstall .+\.exe$/iu.test(name))
   } catch {
-    return null
+    return false
   }
-
-  const lines = source.replace(/\r\n?/gu, '\n').split('\n')
-  const index = lines.findIndex((line) => /^publisherName:/u.test(line))
-  if (index < 0) return null
-
-  const remainder = lines[index].slice('publisherName:'.length)
-  if (remainder.trim()) return parseYamlScalar(remainder)
-
-  const publishers: string[] = []
-  for (const line of lines.slice(index + 1)) {
-    const match = /^ {2}- (.+)$/u.exec(line)
-    if (!match) break
-    const parsed = parseYamlScalar(match[1])
-    if (!parsed) return null
-    publishers.push(parsed)
-  }
-  return publishers.length === 1 ? publishers[0] : null
 }
 
 function classifyError(error: unknown): UpdateErrorCode {
+  if (error instanceof UpdateError) {
+    switch (error.code) {
+      case 'offline':
+      case 'timeout':
+      case 'no_channel':
+        return 'network'
+      case 'bad_signature':
+        return 'signature'
+      case 'disk_full':
+        return 'disk'
+      case 'official_url':
+      case 'unsafe_install':
+      case 'not_newer':
+      case 'replay':
+        return 'policy'
+      case 'no_key':
+      case 'not_installed':
+        return 'configuration'
+      case 'launch':
+        return 'install'
+      case 'expired':
+      case 'bad_manifest':
+      case 'bad_size':
+      case 'bad_digest':
+      case 'bad_file':
+      case 'changed':
+      case 'not_ready':
+        return 'metadata'
+      default:
+        return 'internal'
+    }
+  }
   const text = error instanceof Error ? `${error.name} ${error.message}` : String(error)
-  if (/signature|publisher|authenticode|ERR_UPDATER_INVALID_SIGNATURE/iu.test(text)) {
-    return 'signature'
-  }
-  if (/sha(?:256|512)|checksum|blockmap|latest\.yml|metadata|yaml/iu.test(text)) {
-    return 'metadata'
-  }
   if (/ENOTFOUND|ECONN|ETIMEDOUT|network|net::|HTTP|fetch/iu.test(text)) return 'network'
   return 'internal'
 }
 
-function boundedPercent(info: ProgressInfo): number {
-  const value = Number.isFinite(info.percent) ? info.percent : 0
-  return Math.round(Math.min(100, Math.max(0, value)) * 10) / 10
-}
-
-interface AuthenticodeInspection {
-  status: string
-  subject: string
-  thumbprint: string
-  timestamped: boolean
-  codeSigning: boolean
-}
-
-const INSPECT_AUTHENTICODE = `
-$ErrorActionPreference = 'Stop'
-[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
-$OutputEncoding = [Console]::OutputEncoding
-$securityModule = Join-Path $PSHOME 'Modules\\Microsoft.PowerShell.Security\\Microsoft.PowerShell.Security.psd1'
-Import-Module -Name $securityModule -Force -ErrorAction Stop
-$signature = Microsoft.PowerShell.Security\\Get-AuthenticodeSignature -LiteralPath $env:SSGKIMCHI_UPDATE_PATH
-$certificate = $signature.SignerCertificate
-if ($null -eq $certificate) { throw 'Signer certificate is missing' }
-$codeSigning = @($certificate.EnhancedKeyUsageList | Where-Object { $_.ObjectId.Value -eq '1.3.6.1.5.5.7.3.3' }).Count -gt 0
-[pscustomobject]@{
-  status = [string]$signature.Status
-  subject = [string]$certificate.Subject
-  thumbprint = [string]$certificate.Thumbprint
-  timestamped = $null -ne $signature.TimeStamperCertificate
-  codeSigning = $codeSigning
-} | ConvertTo-Json -Compress
-`
-
-function trustedPowerShellPath(): string {
-  const systemRoot = process.env['SystemRoot'] ?? process.env['WINDIR']
-  if (!systemRoot || !isAbsolute(systemRoot) || systemRoot.includes('\0')) {
-    throw new Error('Windows system root is unavailable')
-  }
-  const root = realpathSync.native(systemRoot)
-  const executable = realpathSync.native(
-    join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
-  )
-  const withinRoot = relative(root, executable)
-  if (
-    !withinRoot ||
-    withinRoot === '..' ||
-    isAbsolute(withinRoot) ||
-    withinRoot.startsWith(`..${process.platform === 'win32' ? '\\' : '/'}`)
-  ) {
-    throw new Error('Windows PowerShell path escapes the system root')
-  }
-  const stat = lstatSync(executable)
-  if (!stat.isFile() || stat.isSymbolicLink()) {
-    throw new Error('Windows PowerShell is not a regular system file')
-  }
-  return executable
-}
-
-function inspectAuthenticode(path: string): Promise<AuthenticodeInspection> {
-  return new Promise((resolve, reject) => {
-    let stat
-    let powershell
-    try {
-      stat = lstatSync(path)
-      powershell = trustedPowerShellPath()
-    } catch (error: unknown) {
-      reject(error instanceof Error ? error : new Error(String(error)))
-      return
-    }
-    if (!stat.isFile() || stat.isSymbolicLink()) {
-      reject(new Error('Downloaded update is not a regular file'))
-      return
-    }
-
-    const environment: NodeJS.ProcessEnv = {
-      SystemRoot: process.env['SystemRoot'],
-      WINDIR: process.env['WINDIR'],
-      TEMP: process.env['TEMP'],
-      TMP: process.env['TMP'],
-      SSGKIMCHI_UPDATE_PATH: path
-    }
-    execFile(
-      powershell,
-      ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', INSPECT_AUTHENTICODE],
-      { encoding: 'utf8', env: environment, maxBuffer: 64 * 1024, timeout: 30_000, windowsHide: true },
-      (error, stdout) => {
-        if (error) {
-          reject(error)
-          return
-        }
-        try {
-          const parsed: unknown = JSON.parse(stdout.trim())
-          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-            throw new Error('Authenticode inspection output is invalid')
-          }
-          const value = parsed as Record<string, unknown>
-          if (
-            typeof value['status'] !== 'string' ||
-            typeof value['subject'] !== 'string' ||
-            typeof value['thumbprint'] !== 'string' ||
-            typeof value['timestamped'] !== 'boolean' ||
-            typeof value['codeSigning'] !== 'boolean'
-          ) {
-            throw new Error('Authenticode inspection fields are invalid')
-          }
-          resolve({
-            status: value['status'],
-            subject: value['subject'],
-            thumbprint: value['thumbprint'],
-            timestamped: value['timestamped'],
-            codeSigning: value['codeSigning']
-          })
-        } catch (parseError: unknown) {
-          reject(parseError instanceof Error ? parseError : new Error(String(parseError)))
-        }
-      }
-    )
-  })
-}
-
-function exactSignatureVerifier(
-  defaultVerifier: VerifyUpdateCodeSignature
-): VerifyUpdateCodeSignature {
-  const expectedPublisher = releasePolicy.windows.publisherName
-  const expectedSubject = releasePolicy.windows.certificateSubject
-  const expectedThumbprint = releasePolicy.windows.certificateThumbprint
-    .replace(/[\s:-]/gu, '')
-    .toUpperCase()
-
-  return async (publisherNames, path) => {
-    try {
-      if (publisherNames.length !== 1 || publisherNames[0] !== expectedPublisher) {
-        return 'Update publisher policy mismatch'
-      }
-      const defaultFailure = await defaultVerifier(publisherNames, path)
-      if (defaultFailure) return 'Default Authenticode publisher verification failed'
-
-      const signature = await inspectAuthenticode(path)
-      if (
-        signature.status !== 'Valid' ||
-        signature.subject !== expectedSubject ||
-        signature.thumbprint.replace(/[\s:-]/gu, '').toUpperCase() !== expectedThumbprint ||
-        !signature.timestamped ||
-        !signature.codeSigning
-      ) {
-        return 'Exact Authenticode identity verification failed'
-      }
-      return null
-    } catch (error: unknown) {
-      console.error('[updater] exact Authenticode verification failed:', error)
-      return 'Exact Authenticode verification could not be completed'
-    }
-  }
-}
-
 interface DownloadedInstaller {
-  path: string
-  version: string
-  sha512: string
-}
-
-function canonicalSha512(value: unknown): string | null {
-  if (typeof value !== 'string' || !/^(?:[A-Za-z0-9+/]{4}){21}[A-Za-z0-9+/]{2}==$/u.test(value)) {
-    return null
-  }
-  const bytes = Buffer.from(value, 'base64')
-  return bytes.length === 64 && bytes.toString('base64') === value ? value : null
-}
-
-function sha512File(path: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const hash = createHash('sha512')
-    const input = createReadStream(path)
-    input.on('error', reject)
-    input.on('data', (chunk) => hash.update(chunk))
-    input.on('end', () => resolve(hash.digest('base64')))
-  })
-}
-
-function launchInstaller(path: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(path, ['--updated', '--force-run'], {
-      detached: true,
-      shell: false,
-      stdio: 'ignore',
-      windowsHide: true
-    })
-    child.once('error', reject)
-    child.once('spawn', () => {
-      child.removeListener('error', reject)
-      child.unref()
-      resolve()
-    })
-  })
+  setup: string
+  release: VerifiedRelease
 }
 
 export class UpdateManager {
-  private readonly updater: AppUpdater = autoUpdater
+  private readonly product: ProductConfig
+  private readonly updater: PublisherUpdater
+  private readonly rootDir: string
   // 빌드 결과를 파일 경로로 바로 켜면 getVersion() 이 Electron 의 버전을 돌려준다.
   private readonly currentVersion = app.isPackaged ? app.getVersion() : developmentVersion
   private readonly currentTuple = parseStableVersion(this.currentVersion)
@@ -329,12 +125,15 @@ export class UpdateManager {
   }
   private initialized = false
   private supported = false
+  /** 이번 확인 결과를 앱 안에서 받을 수 있나. 서명된 목록이 없어 페이지 비교로 알게 된 새 버전은 false. */
+  private deliveryAuto = true
   private disposed = false
   private checkPromise: Promise<unknown> | null = null
   private downloadPromise: Promise<unknown> | null = null
-  private cancellationToken: CancellationToken | null = null
-  private signatureVerifier: VerifyUpdateCodeSignature | null = null
-  private downloadedInstaller: DownloadedInstaller | null = null
+  private cancelFlag = false
+  private resume = false
+  private signedRelease: VerifiedRelease | null = null
+  private downloaded: DownloadedInstaller | null = null
   private availableVersion: string | null = null
   private nextCheckAllowedAt = 0
   private failureCount = 0
@@ -342,54 +141,54 @@ export class UpdateManager {
   private lastProgressPercent = -1
   private prefsTail: Promise<void> = Promise.resolve()
 
-  constructor(private readonly options: UpdateManagerOptions) {}
+  constructor(private readonly options: UpdateManagerOptions) {
+    this.product = options.product ?? (productJson as ProductConfig)
+    this.rootDir = options.root ?? join(app.getPath('userData'), 'updates')
+    this.updater = new PublisherUpdater(this.product, this.currentVersion, this.rootDir, options.updaterDeps)
+  }
 
   async initialize(): Promise<void> {
     if (this.initialized || this.disposed) return
     this.initialized = true
     this.prefs = await getUpdatePrefs()
 
-    // 서명 신원이 확정된 Windows 설치본이 아니면 자동 설치 경로를 아예 켜지 않는다(manual 유지).
-    const updater = this.updater
+    // 공개키가 비어 있거나 설치본이 아니면 앱 안 설치를 아예 켜지 않는다(공식 배포 페이지 안내 유지).
+    const overridden = this.options.product !== undefined
     if (
-      !app.isPackaged ||
-      process.platform !== 'win32' ||
-      !this.hasTrustedConfiguration() ||
-      !(updater instanceof NsisUpdater)
+      !this.updater.enabled() ||
+      !this.currentTuple ||
+      this.blockedVersions.has(this.currentVersion) ||
+      (!overridden && (!app.isPackaged || process.platform !== 'win32' || !isInstalledLayout()))
     ) {
       return
     }
 
-    const defaultSignatureVerifier = updater.verifyUpdateCodeSignature.bind(updater)
-    this.signatureVerifier = exactSignatureVerifier(defaultSignatureVerifier)
-    updater.verifyUpdateCodeSignature = this.signatureVerifier
-    this.updater.autoDownload = false
-    this.updater.autoInstallOnAppQuit = false
-    this.updater.autoRunAppAfterInstall = true
-    this.updater.allowPrerelease = false
-    this.updater.allowDowngrade = false
-    this.updater.disableWebInstaller = true
-    this.updater.fullChangelog = false
-    this.updater.logger = null
-
-    this.updater.on('checking-for-update', this.onCheckingForUpdate)
-    this.updater.on('update-available', this.onUpdateAvailable)
-    this.updater.on('update-not-available', this.onUpdateNotAvailable)
-    this.updater.on('download-progress', this.onDownloadProgress)
-    this.updater.on('update-downloaded', this.onUpdateDownloaded)
-    this.updater.on('update-cancelled', this.onUpdateCancelled)
-    this.updater.on('error', this.onError)
-
     this.supported = true
-    let previousInstallFailed = false
+    this.reconcileLastAttempt()
+  }
+
+  /** 지난 업데이트 시도의 결과를 설치 프로그램이 남긴 완료 표시로 판정한다. */
+  private reconcileLastAttempt(): void {
     try {
-      previousInstallFailed = await reconcileUpdateInstallMarker(this.currentVersion)
+      const state = this.updater.state()
+      const marker = installedVersion(dirname(process.execPath), this.product)
+      const outcome = updateOutcome(state, this.currentVersion, marker)
+      if (outcome === 'unfinished') {
+        const pending = state.installing ? this.updater.pendingSetup(state.installing) : null
+        this.transition('error', { errorCode: 'install', canReinstall: pending !== null })
+        return
+      }
+      if (outcome !== 'none') {
+        const rest = { ...state }
+        delete rest.installing
+        atomicJson(join(this.rootDir, 'state.json'), rest)
+        dropOldDownloads(this.rootDir)
+      }
+      this.transition('idle', outcome === 'done' ? { updatedTo: this.currentVersion } : {})
     } catch (error: unknown) {
-      console.error('[updater] install marker reconciliation failed:', error)
-      previousInstallFailed = true
+      console.error('[updater] last attempt reconciliation failed:', error)
+      this.transition('idle')
     }
-    if (previousInstallFailed) this.transition('error', { errorCode: 'install' })
-    else this.transition('idle')
   }
 
   getSnapshot(): UpdateSnapshot {
@@ -445,7 +244,9 @@ export class UpdateManager {
 
   /** 설정이 켜져 있을 때만 시작하면서 한 번 확인한다. 꺼져 있으면 아무 요청도 보내지 않는다. */
   async checkAtStart(): Promise<void> {
-    if (!this.prefs.autoCheck || (!app.isPackaged && !sampleRelease())) return
+    if (!this.prefs.autoCheck || (!app.isPackaged && !sampleRelease() && !this.supported)) return
+    // 지난 설치를 끝내지 못한 알림이 떠 있으면 그 안내를 덮지 않는다
+    if (this.snapshot.phase === 'error') return
     this.quietCheck = true
     try {
       await this.check()
@@ -458,7 +259,7 @@ export class UpdateManager {
     this.options.publish(this.getSnapshot())
   }
 
-  /** 앱 안에서 내려받아 설치할 수 있는 설치본인지 (서명 신원이 확정된 경우만) */
+  /** 앱 안에서 내려받아 설치할 수 있는 설치본인지 (서명 공개키가 있고 설치본인 경우만) */
   isSupported(): boolean {
     return this.supported && !this.disposed
   }
@@ -471,42 +272,76 @@ export class UpdateManager {
 
   private async check(): Promise<UpdateSnapshot> {
     if (this.disposed) return this.getSnapshot()
-    if (!this.isSupported()) return this.checkLatestRelease()
+    if (!this.isSupported()) {
+      // 앱 안 업데이트를 쓰지 않는 설치본: 공개된 최신 버전 번호만 비교하고 받기는 공식 배포 페이지에서 한다.
+      if (this.snapshot.phase === 'checking' || Date.now() < this.nextCheckAllowedAt) return this.getSnapshot()
+      this.deliveryAuto = false
+      return this.checkLatestRelease()
+    }
     if (this.checkPromise || this.downloadPromise) return this.getSnapshot()
     if (['checking', 'available', 'downloading', 'downloaded', 'installing'].includes(this.snapshot.phase)) {
       return this.getSnapshot()
     }
-
-    const now = Date.now()
-    if (now < this.nextCheckAllowedAt) return this.getSnapshot()
+    if (Date.now() < this.nextCheckAllowedAt) return this.getSnapshot()
 
     this.availableVersion = null
-    this.downloadedInstaller = null
+    this.signedRelease = null
+    this.downloaded = null
+    this.deliveryAuto = true
     this.transition('checking')
-    const operation = Promise.resolve().then(() => this.updater.checkForUpdates())
+    const operation = this.checkSigned()
     this.checkPromise = operation
-
     try {
-      const result = await operation
-      if (this.snapshot.phase === 'checking') {
-        if (!result) this.fail('configuration', new Error('Updater configuration is unavailable'))
-        else if (result.isUpdateAvailable) this.acceptAvailableVersion(result.updateInfo)
-        else this.markNoUpdate()
-      }
-    } catch (error: unknown) {
-      if (this.snapshot.phase === 'checking') this.fail(classifyError(error), error)
+      await operation
     } finally {
       if (this.checkPromise === operation) this.checkPromise = null
     }
     return this.getSnapshot()
   }
 
+  /** 서명된 목록을 확인한다. 목록이 없거나 아직 새 버전이 아니면 공개된 최신 버전 번호만 비교한다(받기는 공식 배포 페이지). */
+  private async checkSigned(): Promise<void> {
+    try {
+      const release = await this.updater.check()
+      if (this.snapshot.phase !== 'checking') return
+      if (this.blockedVersions.has(release.version) || this.quarantinedVersions.has(release.version)) {
+        this.fail('policy', new Error('Blocked update version rejected'), release.version)
+        return
+      }
+      this.signedRelease = release
+      this.failureCount = 0
+      this.nextCheckAllowedAt = Date.now() + CHECK_COOLDOWN_MS
+      this.availableVersion = release.version
+      this.releaseNotes = await this.notesFor(release.version)
+      this.transition('available', { availableVersion: release.version, retryAt: this.nextCheckAllowedAt })
+    } catch (error: unknown) {
+      if (this.snapshot.phase !== 'checking') return
+      if (
+        error instanceof UpdateError &&
+        ['not_newer', 'no_channel', 'expired', 'not_ready', 'changed'].includes(error.code)
+      ) {
+        this.deliveryAuto = false
+        await this.checkLatestRelease()
+        return
+      }
+      this.fail(classifyError(error), error)
+    }
+  }
+
+  private async notesFor(version: string): Promise<string> {
+    try {
+      const release = await fetchSmallJson(LATEST_RELEASE_API, { timeoutMs: 10_000, maxBytes: 256 * 1024 })
+      return stableVersionFromRelease(release) === version
+        ? plainReleaseNotes((release as Record<string, unknown>)['body'])
+        : ''
+    } catch {
+      return ''
+    }
+  }
+
   /** 설치 파일은 건드리지 않고 공개된 최신 버전 번호만 비교한다. */
   private async checkLatestRelease(): Promise<UpdateSnapshot> {
-    if (this.snapshot.phase === 'checking' || Date.now() < this.nextCheckAllowedAt) {
-      return this.getSnapshot()
-    }
-    this.transition('checking')
+    if (this.snapshot.phase !== 'checking') this.transition('checking')
     try {
       const sample = sampleRelease()
       const release = sample
@@ -522,6 +357,7 @@ export class UpdateManager {
       ) {
         this.failureCount = 0
         this.nextCheckAllowedAt = Date.now() + CHECK_COOLDOWN_MS
+        this.availableVersion = version
         this.releaseNotes = plainReleaseNotes((release as Record<string, unknown>)['body'])
         this.transition('available', { availableVersion: version, retryAt: this.nextCheckAllowedAt })
       } else {
@@ -534,58 +370,98 @@ export class UpdateManager {
   }
 
   async downloadUpdate(): Promise<UpdateSnapshot> {
+    const release = this.signedRelease
     if (
       !this.isSupported() ||
-      this.getSnapshot().phase !== 'available' ||
+      !this.deliveryAuto ||
+      this.snapshot.phase !== 'available' ||
       !this.availableVersion ||
+      !release ||
+      release.version !== this.availableVersion ||
       this.downloadPromise
     ) {
       return this.getSnapshot()
     }
 
-    const version = this.availableVersion
-    const token = new CancellationToken()
-    this.cancellationToken = token
+    const version = release.version
+    this.cancelFlag = false
     this.lastProgressAt = 0
     this.lastProgressPercent = -1
     this.transition('downloading', { availableVersion: version, progressPercent: 0 })
 
-    const operation = this.updater.downloadUpdate(token)
+    const operation = this.updater.download(release, {
+      isCancelled: () => this.cancelFlag,
+      onProgress: (done, total) => this.onProgress(done, total, version)
+    })
     this.downloadPromise = operation
     try {
-      await operation
-      if (this.snapshot.phase === 'downloading' && !token.cancelled) {
-        this.fail('metadata', new Error('Download completed without a verified artifact event'), version)
+      const setup = await operation
+      if (this.cancelFlag) {
+        this.transition('available', { availableVersion: version })
+      } else if (this.currentPhase() === 'downloading') {
+        this.downloaded = { setup, release }
+        this.resume = false
+        this.transition('downloaded', { availableVersion: version })
       }
     } catch (error: unknown) {
-      if (token.cancelled) {
+      if (this.cancelFlag || (error instanceof UpdateError && error.code === 'cancelled')) {
         this.transition('available', { availableVersion: version })
-      } else if (this.snapshot.phase === 'downloading') {
+      } else if (this.currentPhase() === 'downloading') {
         this.fail(classifyError(error), error, version)
       }
     } finally {
       if (this.downloadPromise === operation) this.downloadPromise = null
-      if (this.cancellationToken === token) this.cancellationToken = null
-      token.dispose()
-      if (token.cancelled && this.snapshot.phase === 'downloading') {
-        this.transition('available', { availableVersion: version })
-      }
+      this.cancelFlag = false
     }
     return this.getSnapshot()
   }
 
-  cancelDownload(): UpdateSnapshot {
-    if (this.snapshot.phase !== 'downloading' || !this.cancellationToken) {
-      return this.getSnapshot()
+  /** await 를 건너면 상태가 바뀌어 있을 수 있어 좁혀진 타입 대신 지금 값을 읽는다. */
+  private currentPhase(): UpdateSnapshot['phase'] {
+    return this.snapshot.phase
+  }
+
+  private onProgress(done: number, total: number, version: string): void {
+    if (this.snapshot.phase !== 'downloading' || this.snapshot.cancelRequested) return
+    const now = Date.now()
+    const percent = Math.round(Math.min(100, Math.max(0, (done / total) * 100)) * 10) / 10
+    if (
+      percent < 100 &&
+      now - this.lastProgressAt < PROGRESS_THROTTLE_MS &&
+      Math.abs(percent - this.lastProgressPercent) < 1
+    ) {
+      return
     }
-    this.cancellationToken.cancel()
-    this.downloadedInstaller = null
+    this.lastProgressAt = now
+    this.lastProgressPercent = percent
+    this.transition('downloading', { availableVersion: version, progressPercent: percent })
+  }
+
+  cancelDownload(): UpdateSnapshot {
+    if (this.snapshot.phase !== 'downloading' || !this.downloadPromise) return this.getSnapshot()
+    this.cancelFlag = true
     this.transition('downloading', {
       availableVersion: this.availableVersion ?? undefined,
       progressPercent: this.snapshot.progressPercent,
       cancelRequested: true
     })
     return this.getSnapshot()
+  }
+
+  /** 지난 설치를 끝내지 못했을 때 받아 둔 설치 파일로 다시 설치할 준비를 한다. 파일이 없으면 false. */
+  prepareReinstall(): boolean {
+    if (!this.isSupported() || this.snapshot.phase !== 'error' || !this.snapshot.canReinstall) return false
+    const target = this.downloaded?.release.version ?? this.updater.state().installing
+    const pending = this.downloaded ?? (target ? this.updater.pendingSetup(target) : null)
+    if (!pending) {
+      this.transition('error', { errorCode: 'install', canReinstall: false })
+      return false
+    }
+    this.downloaded = pending
+    this.resume = true
+    this.availableVersion = pending.release.version
+    this.transition('downloaded', { availableVersion: pending.release.version })
+    return true
   }
 
   async confirmInstall(win: BrowserWindow): Promise<boolean> {
@@ -603,7 +479,7 @@ export class UpdateManager {
       type: 'question',
       title: '업데이트 설치',
       message: `${version} 업데이트를 설치할까요?`,
-      detail: '앱을 종료하고 서명이 검증된 업데이트를 설치한 뒤 다시 실행합니다.',
+      detail: '앱을 종료하고 서명을 확인한 업데이트를 설치한 뒤 다시 실행합니다.',
       buttons: ['재시작 후 설치', '취소'],
       defaultId: 1,
       cancelId: 1,
@@ -618,58 +494,27 @@ export class UpdateManager {
   }
 
   async installUpdate(): Promise<UpdateSnapshot> {
-    const artifact = this.downloadedInstaller
-    const verifier = this.signatureVerifier
+    const artifact = this.downloaded
     if (
       !this.isSupported() ||
       this.snapshot.phase !== 'downloaded' ||
       !this.availableVersion ||
       !artifact ||
-      !verifier ||
-      artifact.version !== this.availableVersion
+      artifact.release.version !== this.availableVersion
     ) {
       return this.getSnapshot()
     }
 
     const version = this.availableVersion
     this.transition('installing', { availableVersion: version })
-    let failureCode: UpdateErrorCode = 'metadata'
-    let markerWritten = false
-    let installerStarted = false
     try {
-      if (!isAbsolute(artifact.path) || artifact.path.length > 32_768) {
-        throw new Error('Downloaded installer path is invalid')
-      }
-      const stat = lstatSync(artifact.path)
-      if (!stat.isFile() || stat.isSymbolicLink() || stat.size <= 0) {
-        throw new Error('Downloaded installer is unavailable')
-      }
-      const actualSha512 = await sha512File(artifact.path)
-      if (actualSha512 !== artifact.sha512) {
-        throw new Error('Downloaded installer SHA-512 changed before installation')
-      }
-
-      failureCode = 'signature'
-      const signatureFailure = await verifier([releasePolicy.windows.publisherName], artifact.path)
-      if (signatureFailure) throw new Error(signatureFailure)
-
-      failureCode = 'install'
-      await saveUpdateInstallMarker(this.currentVersion, version)
-      markerWritten = true
-      await launchInstaller(artifact.path)
-      installerStarted = true
-
-      // installer process 생성이 확인된 뒤에만 기존 close guard를 해제하고 종료한다.
+      // 서명·크기·SHA256 을 한 번 더 확인하고 실행한다. 실행이 확인된 뒤에만 앱을 닫는다.
+      await this.updater.launchInstaller(artifact.setup, artifact.release, { resume: this.resume })
       this.options.prepareInstall()
       app.quit()
     } catch (error: unknown) {
-      if (markerWritten && !installerStarted) {
-        await clearUpdateInstallMarker().catch((markerError: unknown) =>
-          console.error('[updater] failed to clear install marker:', markerError)
-        )
-      }
       this.options.cancelInstallPreparation()
-      this.fail(failureCode, error, version)
+      this.fail(error instanceof UpdateError ? classifyError(error) : 'install', error, version, true)
     }
     return this.getSnapshot()
   }
@@ -678,41 +523,8 @@ export class UpdateManager {
     if (this.disposed) return
     this.disposed = true
     this.supported = false
-    this.cancellationToken?.cancel()
-    this.cancellationToken?.dispose()
-    this.cancellationToken = null
-    this.downloadedInstaller = null
-
-    if (this.initialized) {
-      this.updater.removeListener('checking-for-update', this.onCheckingForUpdate)
-      this.updater.removeListener('update-available', this.onUpdateAvailable)
-      this.updater.removeListener('update-not-available', this.onUpdateNotAvailable)
-      this.updater.removeListener('download-progress', this.onDownloadProgress)
-      this.updater.removeListener('update-downloaded', this.onUpdateDownloaded)
-      this.updater.removeListener('update-cancelled', this.onUpdateCancelled)
-      this.updater.removeListener('error', this.onError)
-    }
-  }
-
-  private hasTrustedConfiguration(): boolean {
-    const windowsPolicy = releasePolicy.windows
-    if (
-      // 게시자 값이 채워져 있어도 정책이 서명 배포를 명시하지 않으면 자동 경로를 켜지 않는다.
-      windowsPolicy.signing !== true ||
-      releasePolicy.channel !== 'stable' ||
-      releasePolicy.release.allowDowngrade !== false ||
-      !this.currentTuple ||
-      this.blockedVersions.has(this.currentVersion) ||
-      isPlaceholder(windowsPolicy.publisherName) ||
-      isPlaceholder(windowsPolicy.certificateSubject) ||
-      isPlaceholder(windowsPolicy.certificateThumbprint) ||
-      !/^[0-9A-F]{40}$/u.test(
-        windowsPolicy.certificateThumbprint.replace(/[\s:-]/gu, '').toUpperCase()
-      )
-    ) {
-      return false
-    }
-    return readEmbeddedPublisherName() === windowsPolicy.publisherName
+    this.cancelFlag = true
+    this.downloaded = null
   }
 
   private transition(
@@ -722,51 +534,27 @@ export class UpdateManager {
     this.snapshot = {
       revision: this.snapshot.revision + 1,
       phase,
-      delivery: this.supported ? 'auto' : 'manual',
+      delivery: this.supported && this.deliveryAuto ? 'auto' : 'manual',
       currentVersion: this.currentVersion,
       ...details
     }
     this.options.publish(this.getSnapshot())
   }
 
-  private acceptAvailableVersion({ version, releaseNotes }: UpdateInfo): void {
-    if (!this.currentTuple) {
-      this.fail('configuration', new Error('Current version is not stable'))
-      return
-    }
-    const candidate = parseStableVersion(version)
-    if (!candidate) {
-      this.quarantinedVersions.add(version)
-      this.fail('policy', new Error('Prerelease or malformed update version rejected'))
-      return
-    }
-    if (
-      compareVersions(candidate, this.currentTuple) <= 0 ||
-      this.blockedVersions.has(version) ||
-      this.quarantinedVersions.has(version)
-    ) {
-      this.quarantinedVersions.add(version)
-      this.fail('policy', new Error('Blocked or non-increasing update version rejected'))
-      return
-    }
-
-    this.failureCount = 0
-    this.nextCheckAllowedAt = Date.now() + CHECK_COOLDOWN_MS
-    this.availableVersion = version
-    this.downloadedInstaller = null
-    this.releaseNotes = plainReleaseNotes(releaseNotes)
-    this.transition('available', { availableVersion: version })
-  }
-
   private markNoUpdate(): void {
     this.failureCount = 0
     this.nextCheckAllowedAt = Date.now() + CHECK_COOLDOWN_MS
     this.availableVersion = null
-    this.downloadedInstaller = null
+    this.downloaded = null
     this.transition('no-update', { retryAt: this.nextCheckAllowedAt })
   }
 
-  private fail(code: UpdateErrorCode, error: unknown, version = this.availableVersion ?? undefined): void {
+  private fail(
+    code: UpdateErrorCode,
+    error: unknown,
+    version = this.availableVersion ?? undefined,
+    keepDownload = false
+  ): void {
     console.error(`[updater] ${code}:`, error)
     if ((code === 'signature' || code === 'metadata' || code === 'policy') && version) {
       this.quarantinedVersions.add(version)
@@ -780,107 +568,13 @@ export class UpdateManager {
     this.failureCount = Math.min(this.failureCount + 1, 10)
     const retryDelay = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** (this.failureCount - 1))
     this.nextCheckAllowedAt = Date.now() + retryDelay
-    this.availableVersion = null
-    this.downloadedInstaller = null
+    if (!keepDownload) this.downloaded = null
+    this.availableVersion = keepDownload ? (version ?? null) : null
     this.transition('error', {
       errorCode: code,
-      retryAt: this.nextCheckAllowedAt
+      retryAt: this.nextCheckAllowedAt,
+      ...(keepDownload && this.downloaded ? { canReinstall: true } : {})
     })
-  }
-
-  private readonly onCheckingForUpdate = (): void => {
-    if (this.isSupported() && this.snapshot.phase !== 'checking') this.transition('checking')
-  }
-
-  private readonly onUpdateAvailable = (info: UpdateInfo): void => {
-    if (this.isSupported()) this.acceptAvailableVersion(info)
-  }
-
-  private readonly onUpdateNotAvailable = (): void => {
-    if (this.isSupported()) this.markNoUpdate()
-  }
-
-  private readonly onDownloadProgress = (info: ProgressInfo): void => {
-    if (this.snapshot.phase !== 'downloading' || this.snapshot.cancelRequested) return
-    const now = Date.now()
-    const percent = boundedPercent(info)
-    if (
-      percent < 100 &&
-      now - this.lastProgressAt < PROGRESS_THROTTLE_MS &&
-      Math.abs(percent - this.lastProgressPercent) < 1
-    ) {
-      return
-    }
-    this.lastProgressAt = now
-    this.lastProgressPercent = percent
-    this.transition('downloading', {
-      availableVersion: this.availableVersion ?? undefined,
-      progressPercent: percent
-    })
-  }
-
-  private readonly onUpdateDownloaded = (info: UpdateDownloadedEvent): void => {
-    const token = this.cancellationToken
-    if (
-      !this.isSupported() ||
-      this.snapshot.phase !== 'downloading' ||
-      this.snapshot.cancelRequested ||
-      !token ||
-      token.cancelled
-    ) {
-      return
-    }
-    if (!this.availableVersion || info.version !== this.availableVersion) {
-      token.cancel()
-      this.fail('policy', new Error('Downloaded update does not match the active operation'), info.version)
-      return
-    }
-    const version = this.availableVersion
-    const candidate = parseStableVersion(version)
-    if (
-      !candidate ||
-      !this.currentTuple ||
-      compareVersions(candidate, this.currentTuple) <= 0 ||
-      this.blockedVersions.has(version) ||
-      this.quarantinedVersions.has(version)
-    ) {
-      this.fail('policy', new Error('Downloaded update failed version policy'), version)
-      return
-    }
-    if (info.files.length !== 1 || info.files[0].isAdminRightsRequired === true) {
-      token.cancel()
-      this.fail('policy', new Error('Update artifact set does not match the per-user NSIS policy'), version)
-      return
-    }
-    const sha512 = canonicalSha512(info.files[0].sha512)
-    if (
-      !sha512 ||
-      !isAbsolute(info.downloadedFile) ||
-      info.downloadedFile.length > 32_768
-    ) {
-      token.cancel()
-      this.fail('metadata', new Error('Downloaded installer metadata is invalid'), version)
-      return
-    }
-
-    this.availableVersion = version
-    this.downloadedInstaller = {
-      path: info.downloadedFile,
-      version,
-      sha512
-    }
-    this.transition('downloaded', { availableVersion: version })
-  }
-
-  private readonly onUpdateCancelled = (): void => {
-    if (!this.isSupported() || this.snapshot.phase !== 'downloading') return
-    this.transition('available', { availableVersion: this.availableVersion ?? undefined })
-  }
-
-  private readonly onError = (error: Error): void => {
-    if (!this.isSupported() || this.snapshot.phase === 'error') return
-    if (this.cancellationToken?.cancelled) return
-    this.fail(classifyError(error), error)
   }
 }
 
@@ -923,7 +617,7 @@ export function registerUpdateIpc(
     return manager.cancelDownload()
   })
 
-  ipcMain.handle('update:install', async (event): Promise<UpdateSnapshot | null> => {
+  const installFlow = async (event: Parameters<typeof isTrustedIpcEvent>[0]): Promise<UpdateSnapshot | null> => {
     if (!trusted(event)) return null
     const win = getMainWindow()
     if (!win || win.isDestroyed()) return manager.getSnapshot()
@@ -939,5 +633,12 @@ export function registerUpdateIpc(
       return manager.getSnapshot()
     }
     return manager.installUpdate()
+  }
+  ipcMain.handle('update:install', installFlow)
+  // 지난 설치를 끝내지 못했을 때 받아 둔 설치 파일로 다시 설치한다. 화면은 파일 경로를 다루지 않는다.
+  ipcMain.handle('update:reinstall', async (event): Promise<UpdateSnapshot | null> => {
+    if (!trusted(event)) return null
+    if (!manager.prepareReinstall()) return manager.getSnapshot()
+    return installFlow(event)
   })
 }

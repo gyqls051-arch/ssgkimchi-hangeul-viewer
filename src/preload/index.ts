@@ -108,6 +108,7 @@ const api: ViewerApi = {
   downloadUpdate: (): Promise<UpdateSnapshot | null> => ipcRenderer.invoke('update:download'),
   cancelUpdateDownload: (): Promise<UpdateSnapshot | null> => ipcRenderer.invoke('update:cancel'),
   installUpdate: (): Promise<UpdateSnapshot | null> => ipcRenderer.invoke('update:install'),
+  reinstallUpdate: (): Promise<UpdateSnapshot | null> => ipcRenderer.invoke('update:reinstall'),
   onUpdateState: (cb: (snapshot: UpdateSnapshot) => void): (() => void) => {
     const listener = (_event: IpcRendererEvent, snapshot: UpdateSnapshot): void => cb(snapshot)
     ipcRenderer.on('update:state', listener)

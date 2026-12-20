@@ -1,0 +1,8 @@
+{
+  "product": "SsakSsakViewer",
+  "repository": "gyqls051-arch/ssgkimchi-hangeul-viewer",
+  "assetName": "ssgkimchi-hangeul-viewer-{version}-setup.exe",
+  "installMarker": "install-complete.txt",
+  "setupArgs": ["/S", "--updated", "--force-run"],
+  "publicKey": ""
+}

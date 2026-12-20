@@ -2,7 +2,7 @@
   "$schema": "https://cyclonedx.org/schema/bom-1.6.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:1653e7cd-afd5-59f6-8567-b828f14c3bcc",
+  "serialNumber": "urn:uuid:b4e97bba-0aeb-52cc-96d5-463b039f496c",
   "version": 1,
   "metadata": {
     "tools": {
@@ -40,7 +40,7 @@
       },
       {
         "name": "ssgkimchi:inventory:fingerprint",
-        "value": "1653e7cdafd5b9f6c567b828f14c3bccdd0e5c278ae721342242879941a002bc"
+        "value": "b4e97bba0aebc2cc96d5463b039f496c8e33bf864aec49716cb4cec5cfeb8ae1"
       },
       {
         "name": "ssgkimchi:inventory:lockfile",
@@ -48,7 +48,7 @@
       },
       {
         "name": "ssgkimchi:inventory:lockfile-sha256",
-        "value": "ad1bbbe2cde2d4d74c1ab9039c896dc18d6af4dc619dc091171e216492d98780"
+        "value": "844ef98c421810355ec6dd61e6c0ff7f3fc5a086aa1148e2f2b8412d414b27a3"
       },
       {
         "name": "ssgkimchi:inventory:scope",
@@ -1209,118 +1209,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "npm:argparse@2.0.1:node_modules/argparse",
-      "name": "argparse",
-      "version": "2.0.1",
-      "purl": "pkg:npm/argparse@2.0.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "Python-2.0"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "ssgkimchi:inventory:package-path",
-          "value": "node_modules/argparse"
-        },
-        {
-          "name": "ssgkimchi:inventory:scope",
-          "value": "declared-production-closure"
-        },
-        {
-          "name": "ssgkimchi:npm:dev-flag",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:platform-constrained-optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:integrity",
-          "value": "sha512-8+9WqebbFzpX9OR+Wa6O29asIogeRMzcGtAINdpMHHyAg10f05aSFVBbcEqGf/PXw1EjAZ+q2/bEBg3DvurK3Q=="
-        },
-        {
-          "name": "ssgkimchi:notices:license-files",
-          "value": "node_modules/argparse/LICENSE"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "F3EF56A9E6DB173A57F4E47E59AE8EDBD6AC22881E44CCDC1AD00835DA4C1C7C80835D1FD3969215505B704A867FF3D7C35123019FAADBF6C4060DC3BEEACADD"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/argparse/-/argparse-2.0.1.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "npm:builder-util-runtime@9.7.0:node_modules/builder-util-runtime",
-      "name": "builder-util-runtime",
-      "version": "9.7.0",
-      "purl": "pkg:npm/builder-util-runtime@9.7.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "ssgkimchi:inventory:package-path",
-          "value": "node_modules/builder-util-runtime"
-        },
-        {
-          "name": "ssgkimchi:inventory:scope",
-          "value": "declared-production-closure"
-        },
-        {
-          "name": "ssgkimchi:npm:dev-flag",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:platform-constrained-optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:integrity",
-          "value": "sha512-g/kR520giAFYkSXTzcmF3kqQq7wi8F6N6SzeDgZrqTBN+VHdmgWOyTdD1yD7AATDId/yXLvuP34CxW46/BwCdw=="
-        },
-        {
-          "name": "ssgkimchi:notices:license-files",
-          "value": "node_modules/builder-util-runtime/LICENSE"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "83F911E76D208801589125D3CDC985DE4A90ABBC22F05E8DE92CDE0E066BA9304DF951DD9A058EC93743D720FB0004C321DFF25CBBEE3F7E02C56E3AFC1C0277"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/builder-util-runtime/-/builder-util-runtime-9.7.0.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "npm:core-util-is@1.0.3:node_modules/core-util-is",
       "name": "core-util-is",
       "version": "1.0.3",
@@ -1372,62 +1260,6 @@
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/core-util-is/-/core-util-is-1.0.3.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "npm:debug@4.4.3:node_modules/debug",
-      "name": "debug",
-      "version": "4.4.3",
-      "purl": "pkg:npm/debug@4.4.3",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "ssgkimchi:inventory:package-path",
-          "value": "node_modules/debug"
-        },
-        {
-          "name": "ssgkimchi:inventory:scope",
-          "value": "declared-production-closure"
-        },
-        {
-          "name": "ssgkimchi:npm:dev-flag",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:platform-constrained-optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:integrity",
-          "value": "sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA=="
-        },
-        {
-          "name": "ssgkimchi:notices:license-files",
-          "value": "node_modules/debug/LICENSE"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "446C305A7C10BE455F6AF295B76D8518BC3EC5849DCC04709B4AEEE83853540DEE994E6165CDBC57790EE2CB6062BCAB4E52E9BAF808F468A28E5B408CD6DCA8"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/debug/-/debug-4.4.3.tgz"
         }
       ]
     },
@@ -1542,62 +1374,6 @@
       ]
     },
     {
-      "type": "library",
-      "bom-ref": "npm:electron-updater@6.8.9:node_modules/electron-updater",
-      "name": "electron-updater",
-      "version": "6.8.9",
-      "purl": "pkg:npm/electron-updater@6.8.9",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "ssgkimchi:inventory:package-path",
-          "value": "node_modules/electron-updater"
-        },
-        {
-          "name": "ssgkimchi:inventory:scope",
-          "value": "declared-production-closure"
-        },
-        {
-          "name": "ssgkimchi:npm:dev-flag",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:platform-constrained-optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:integrity",
-          "value": "sha512-ZhVxM9iGONUpZGI1FxdMRgJjUFXi7AYGVa5PwKlO1tV1/4zDxQmfKpXOHVztKrd6L9rLcFjERvi1Mf2vxyTkig=="
-        },
-        {
-          "name": "ssgkimchi:notices:license-files",
-          "value": "node_modules/electron-updater/LICENSE"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "66157133D88638D52964623517174C4602635055E2EC060655AE4FC0A94ED6D575FF8CC3C5099F2A95CE1D5CED2AB77A2FDACB7058C446F8B531FDAFC724E48A"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/electron-updater/-/electron-updater-6.8.9.tgz"
-        }
-      ]
-    },
-    {
       "type": "framework",
       "bom-ref": "npm:electron@45.8.2:node_modules/electron",
       "name": "electron",
@@ -1650,118 +1426,6 @@
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/electron/-/electron-45.8.2.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "npm:fs-extra@10.1.0:node_modules/fs-extra",
-      "name": "fs-extra",
-      "version": "10.1.0",
-      "purl": "pkg:npm/fs-extra@10.1.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "ssgkimchi:inventory:package-path",
-          "value": "node_modules/fs-extra"
-        },
-        {
-          "name": "ssgkimchi:inventory:scope",
-          "value": "declared-production-closure"
-        },
-        {
-          "name": "ssgkimchi:npm:dev-flag",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:platform-constrained-optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:integrity",
-          "value": "sha512-oRXApq54ETRj4eMiFzGnHWGy+zo5raudjuxN0b8H7s/RU2oW0Wvsx9O0ACRN/kRq9E8Vu/ReskGB5o3ji+FzHQ=="
-        },
-        {
-          "name": "ssgkimchi:notices:license-files",
-          "value": "node_modules/fs-extra/LICENSE"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "A115C0A6AE78113463E1E3221731A71D61B2FB3A39ADAB9D8EEC4DD1BF07EECFD1536A16D16BECC7D3B400244DFE446AF44F15BBF45EB24181E68DE38BE1731D"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/fs-extra/-/fs-extra-10.1.0.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "npm:graceful-fs@4.2.11:node_modules/graceful-fs",
-      "name": "graceful-fs",
-      "version": "4.2.11",
-      "purl": "pkg:npm/graceful-fs@4.2.11",
-      "licenses": [
-        {
-          "license": {
-            "id": "ISC"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "ssgkimchi:inventory:package-path",
-          "value": "node_modules/graceful-fs"
-        },
-        {
-          "name": "ssgkimchi:inventory:scope",
-          "value": "declared-production-closure"
-        },
-        {
-          "name": "ssgkimchi:npm:dev-flag",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:platform-constrained-optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:integrity",
-          "value": "sha512-RbJ5/jmFcNNCcDV5o9eTnBLJ/HszWV0P73bc+Ff4nS/rJj+YaS6IGyiOL0VoBYX+l1Wrl3k63h/KrH+nhJ0XvQ=="
-        },
-        {
-          "name": "ssgkimchi:notices:license-files",
-          "value": "node_modules/graceful-fs/LICENSE"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "45B279FE398570D342703579A3D7939C12C9FC7B33595D0FEF76DCF857F89D2FEB263F98692E881B288E2F45680585FE9755AB97793ADE1FCAAC7FA7849D17BD"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/graceful-fs/-/graceful-fs-4.2.11.tgz"
         }
       ]
     },
@@ -1935,118 +1599,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "npm:js-yaml@4.3.2:node_modules/js-yaml",
-      "name": "js-yaml",
-      "version": "4.3.2",
-      "purl": "pkg:npm/js-yaml@4.3.2",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "ssgkimchi:inventory:package-path",
-          "value": "node_modules/js-yaml"
-        },
-        {
-          "name": "ssgkimchi:inventory:scope",
-          "value": "declared-production-closure"
-        },
-        {
-          "name": "ssgkimchi:npm:dev-flag",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:platform-constrained-optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:integrity",
-          "value": "sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA=="
-        },
-        {
-          "name": "ssgkimchi:notices:license-files",
-          "value": "node_modules/js-yaml/LICENSE"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "48534EBD227E0E07FFF409FDD38631F828129483C2908A5AA38AA8E7596979EDB94C845E8DD1F7AE1478119306A0DC77FD33F73BEC335AE893165E2CA9B96DCC"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/js-yaml/-/js-yaml-4.3.2.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "npm:jsonfile@6.2.1:node_modules/jsonfile",
-      "name": "jsonfile",
-      "version": "6.2.1",
-      "purl": "pkg:npm/jsonfile@6.2.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "ssgkimchi:inventory:package-path",
-          "value": "node_modules/jsonfile"
-        },
-        {
-          "name": "ssgkimchi:inventory:scope",
-          "value": "declared-production-closure"
-        },
-        {
-          "name": "ssgkimchi:npm:dev-flag",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:platform-constrained-optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:integrity",
-          "value": "sha512-zwOTdL3rFQ/lRdBnntKVOX6k5cKJwEc1HdilT71BWEu7J41gXIB2MRp+vxduPSwZJPWBxEzv4yH1wYLJGUHX4Q=="
-        },
-        {
-          "name": "ssgkimchi:notices:license-files",
-          "value": "node_modules/jsonfile/LICENSE"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "CF039374BDEB150FE545D0679ED295397EA4E5C289C047351DD8A54FBD41584BBB278D605C8076311A7EBF176E3D2C1924F581C44CEFE321F5C182C91941D7E1"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/jsonfile/-/jsonfile-6.2.1.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "npm:jszip@3.10.1:node_modules/jszip",
       "name": "jszip",
       "version": "3.10.1",
@@ -2096,62 +1648,6 @@
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/jszip/-/jszip-3.10.1.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "npm:lazy-val@1.0.5:node_modules/lazy-val",
-      "name": "lazy-val",
-      "version": "1.0.5",
-      "purl": "pkg:npm/lazy-val@1.0.5",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "ssgkimchi:inventory:package-path",
-          "value": "node_modules/lazy-val"
-        },
-        {
-          "name": "ssgkimchi:inventory:scope",
-          "value": "declared-production-closure"
-        },
-        {
-          "name": "ssgkimchi:npm:dev-flag",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:platform-constrained-optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:integrity",
-          "value": "sha512-0/BnGCCfyUMkBpeDgWihanIAF9JmZhHBgUhEqzvf+adhNGLoP6TaiI5oF8oyb3I45P+PcnrqihSf01M0l0G5+Q=="
-        },
-        {
-          "name": "ssgkimchi:notices:license-files",
-          "value": "none-found-at-package-root"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "D3F06718209FC943240697838168A16A720017D2666611C1814844AB3BDFF9A7613462E83FA4DA888E6817CA326F7238E4FF8F727AEA8A149FD353349741B9F9"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/lazy-val/-/lazy-val-1.0.5.tgz"
         }
       ]
     },
@@ -2208,174 +1704,6 @@
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/lie/-/lie-3.3.0.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "npm:lodash.escaperegexp@4.1.2:node_modules/lodash.escaperegexp",
-      "name": "lodash.escaperegexp",
-      "version": "4.1.2",
-      "purl": "pkg:npm/lodash.escaperegexp@4.1.2",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "ssgkimchi:inventory:package-path",
-          "value": "node_modules/lodash.escaperegexp"
-        },
-        {
-          "name": "ssgkimchi:inventory:scope",
-          "value": "declared-production-closure"
-        },
-        {
-          "name": "ssgkimchi:npm:dev-flag",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:platform-constrained-optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:integrity",
-          "value": "sha512-TM9YBvyC84ZxE3rgfefxUWiQKLilstD6k7PTGt6wfbtXF8ixIJLOL3VYyV/z+ZiPLsVxAsKAFVwWlWeb2Y8Yyw=="
-        },
-        {
-          "name": "ssgkimchi:notices:license-files",
-          "value": "node_modules/lodash.escaperegexp/LICENSE"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "4CCF5806FC82F38671137AE07DE7F151689028B8A5B2D0FA93B3D31ADEB07DBB5717C8B12092CE2F7558C95FF3F9988F2EC57102C280155C1695679BD98F18CB"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/lodash.escaperegexp/-/lodash.escaperegexp-4.1.2.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "npm:lodash.isequal@4.5.0:node_modules/lodash.isequal",
-      "name": "lodash.isequal",
-      "version": "4.5.0",
-      "purl": "pkg:npm/lodash.isequal@4.5.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "ssgkimchi:inventory:package-path",
-          "value": "node_modules/lodash.isequal"
-        },
-        {
-          "name": "ssgkimchi:inventory:scope",
-          "value": "declared-production-closure"
-        },
-        {
-          "name": "ssgkimchi:npm:dev-flag",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:platform-constrained-optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:integrity",
-          "value": "sha512-pDo3lu8Jhfjqls6GkMgpahsF9kCyayhgykjyLMNFTKWrpVdAQtYyB4muAMWozBB4ig/dtWAmsMxLEI8wuz+DYQ=="
-        },
-        {
-          "name": "ssgkimchi:notices:license-files",
-          "value": "node_modules/lodash.isequal/LICENSE"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "A43A3796EF0985F8EA96CE8690C8296A1B05F640B26B2860CA48F22CC3454CA5ABA5574042D6320789AE00C5A8CC10788A0FDDB56026B0CC4B108F30BB3F8361"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/lodash.isequal/-/lodash.isequal-4.5.0.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "npm:ms@2.1.3:node_modules/ms",
-      "name": "ms",
-      "version": "2.1.3",
-      "purl": "pkg:npm/ms@2.1.3",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "ssgkimchi:inventory:package-path",
-          "value": "node_modules/ms"
-        },
-        {
-          "name": "ssgkimchi:inventory:scope",
-          "value": "declared-production-closure"
-        },
-        {
-          "name": "ssgkimchi:npm:dev-flag",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:platform-constrained-optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:integrity",
-          "value": "sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA=="
-        },
-        {
-          "name": "ssgkimchi:notices:license-files",
-          "value": "node_modules/ms/license.md"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "E85973B9B4CB646DC9D9AFCD542025784863CEAE68C601F268253DC985EF70BB2FA1568726AFECE715C8EBF5D73FAB73ED1F7100EB479D23BFB57B45DD645394"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz"
         }
       ]
     },
@@ -2771,62 +2099,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "npm:sax@1.6.0:node_modules/sax",
-      "name": "sax",
-      "version": "1.6.0",
-      "purl": "pkg:npm/sax@1.6.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "BlueOak-1.0.0"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "ssgkimchi:inventory:package-path",
-          "value": "node_modules/sax"
-        },
-        {
-          "name": "ssgkimchi:inventory:scope",
-          "value": "declared-production-closure"
-        },
-        {
-          "name": "ssgkimchi:npm:dev-flag",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:platform-constrained-optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:integrity",
-          "value": "sha512-6R3J5M4AcbtLUdZmRv2SygeVaM7IhrLXu9BmnOGmmACak8fiUtOsYNWUS4uK7upbmHIBbLBeFeI//477BKLBzA=="
-        },
-        {
-          "name": "ssgkimchi:notices:license-files",
-          "value": "node_modules/sax/LICENSE.md"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "E91DC9E4CE0071BB4B51D66646FD92CA079568CEC886B2D7BBD0669CE1A698009A93C7E252D3AC60D5944B8B8AEEEA5B9872016CB05E15E23FFF8EFB04A2C1CC"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/sax/-/sax-1.6.0.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "npm:scheduler@0.27.0:node_modules/scheduler",
       "name": "scheduler",
       "version": "0.27.0",
@@ -2878,62 +2150,6 @@
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/scheduler/-/scheduler-0.27.0.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "npm:semver@7.7.4:node_modules/electron-updater/node_modules/semver",
-      "name": "semver",
-      "version": "7.7.4",
-      "purl": "pkg:npm/semver@7.7.4",
-      "licenses": [
-        {
-          "license": {
-            "id": "ISC"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "ssgkimchi:inventory:package-path",
-          "value": "node_modules/electron-updater/node_modules/semver"
-        },
-        {
-          "name": "ssgkimchi:inventory:scope",
-          "value": "declared-production-closure"
-        },
-        {
-          "name": "ssgkimchi:npm:dev-flag",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:platform-constrained-optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:integrity",
-          "value": "sha512-vFKC2IEtQnVhpT78h1Yp8wzwrf8CM+MzKMHGJZfBtzhZNycRFnXsHk6E5TxIkkMsgNS7mdX3AGB7x2QM2di4lA=="
-        },
-        {
-          "name": "ssgkimchi:notices:license-files",
-          "value": "node_modules/electron-updater/node_modules/semver/LICENSE"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "BC5282D8812D427561A53EFC875629F30CF0ADFF0233E33328C1C62597C1B738593727111675EC1E4E84E53C4892432C80D4BB99D5F700607BC7640CD9D8B894"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/semver/-/semver-7.7.4.tgz"
         }
       ]
     },
@@ -3046,118 +2262,6 @@
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/string_decoder/-/string_decoder-1.1.1.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "npm:tiny-typed-emitter@2.1.0:node_modules/tiny-typed-emitter",
-      "name": "tiny-typed-emitter",
-      "version": "2.1.0",
-      "purl": "pkg:npm/tiny-typed-emitter@2.1.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "ssgkimchi:inventory:package-path",
-          "value": "node_modules/tiny-typed-emitter"
-        },
-        {
-          "name": "ssgkimchi:inventory:scope",
-          "value": "declared-production-closure"
-        },
-        {
-          "name": "ssgkimchi:npm:dev-flag",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:platform-constrained-optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:integrity",
-          "value": "sha512-qVtvMxeXbVej0cQWKqVSSAHmKZEHAvxdF8HEUBFWts8h+xEo5m/lEiPakuyZ3BnCBjOD8i24kzNOiOLLgsSxhA=="
-        },
-        {
-          "name": "ssgkimchi:notices:license-files",
-          "value": "node_modules/tiny-typed-emitter/LICENSE"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "A95B6F3317976D57A3D1C4162AA5524801E629910702FC5D17C1C4501156B6CF21FB1128E66FE51223DA92EC99DC19C2063383F22DB893334E88E2CB82C4B184"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/tiny-typed-emitter/-/tiny-typed-emitter-2.1.0.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "npm:universalify@2.0.1:node_modules/universalify",
-      "name": "universalify",
-      "version": "2.0.1",
-      "purl": "pkg:npm/universalify@2.0.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "properties": [
-        {
-          "name": "ssgkimchi:inventory:package-path",
-          "value": "node_modules/universalify"
-        },
-        {
-          "name": "ssgkimchi:inventory:scope",
-          "value": "declared-production-closure"
-        },
-        {
-          "name": "ssgkimchi:npm:dev-flag",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:platform-constrained-optional",
-          "value": "false"
-        },
-        {
-          "name": "ssgkimchi:npm:integrity",
-          "value": "sha512-gptHNQghINnc/vTGIk0SOFGFNXw7JVrlRUtConJRlvaw6DuX0wO5Jeko9sWrMBhh+PsYAZ7oXAiOnf/UKogyiw=="
-        },
-        {
-          "name": "ssgkimchi:notices:license-files",
-          "value": "node_modules/universalify/LICENSE"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "829B4735082120D9DCFEF4C6224D12385185357C3B255AE5454B42A2725196F6B0E83B97D303B925E928F6C5AB301861F8FB18019EE85C088E9DFFD42A88328B"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/universalify/-/universalify-2.0.1.tgz"
         }
       ]
     },
@@ -7147,7 +6251,6 @@
         "npm:@silurus/ooxml@0.91.2:node_modules/@silurus/ooxml",
         "npm:docx-preview@0.3.7:node_modules/docx-preview",
         "npm:dompurify@3.5.1:node_modules/dompurify",
-        "npm:electron-updater@6.8.9:node_modules/electron-updater",
         "npm:electron@45.8.2:node_modules/electron",
         "npm:pdfjs-dist@6.3.289:node_modules/pdfjs-dist",
         "npm:react-dom@19.2.7:node_modules/react-dom",
@@ -7442,25 +6545,8 @@
       "dependsOn": []
     },
     {
-      "ref": "npm:argparse@2.0.1:node_modules/argparse",
-      "dependsOn": []
-    },
-    {
-      "ref": "npm:builder-util-runtime@9.7.0:node_modules/builder-util-runtime",
-      "dependsOn": [
-        "npm:debug@4.4.3:node_modules/debug",
-        "npm:sax@1.6.0:node_modules/sax"
-      ]
-    },
-    {
       "ref": "npm:core-util-is@1.0.3:node_modules/core-util-is",
       "dependsOn": []
-    },
-    {
-      "ref": "npm:debug@4.4.3:node_modules/debug",
-      "dependsOn": [
-        "npm:ms@2.1.3:node_modules/ms"
-      ]
     },
     {
       "ref": "npm:docx-preview@0.3.7:node_modules/docx-preview",
@@ -7475,35 +6561,10 @@
       ]
     },
     {
-      "ref": "npm:electron-updater@6.8.9:node_modules/electron-updater",
-      "dependsOn": [
-        "npm:builder-util-runtime@9.7.0:node_modules/builder-util-runtime",
-        "npm:fs-extra@10.1.0:node_modules/fs-extra",
-        "npm:js-yaml@4.3.2:node_modules/js-yaml",
-        "npm:lazy-val@1.0.5:node_modules/lazy-val",
-        "npm:lodash.escaperegexp@4.1.2:node_modules/lodash.escaperegexp",
-        "npm:lodash.isequal@4.5.0:node_modules/lodash.isequal",
-        "npm:semver@7.7.4:node_modules/electron-updater/node_modules/semver",
-        "npm:tiny-typed-emitter@2.1.0:node_modules/tiny-typed-emitter"
-      ]
-    },
-    {
       "ref": "npm:electron@45.8.2:node_modules/electron",
       "dependsOn": [
         "asset:electron:chromium-runtime"
       ]
-    },
-    {
-      "ref": "npm:fs-extra@10.1.0:node_modules/fs-extra",
-      "dependsOn": [
-        "npm:graceful-fs@4.2.11:node_modules/graceful-fs",
-        "npm:jsonfile@6.2.1:node_modules/jsonfile",
-        "npm:universalify@2.0.1:node_modules/universalify"
-      ]
-    },
-    {
-      "ref": "npm:graceful-fs@4.2.11:node_modules/graceful-fs",
-      "dependsOn": []
     },
     {
       "ref": "npm:immediate@3.0.6:node_modules/immediate",
@@ -7518,19 +6579,6 @@
       "dependsOn": []
     },
     {
-      "ref": "npm:js-yaml@4.3.2:node_modules/js-yaml",
-      "dependsOn": [
-        "npm:argparse@2.0.1:node_modules/argparse"
-      ]
-    },
-    {
-      "ref": "npm:jsonfile@6.2.1:node_modules/jsonfile",
-      "dependsOn": [
-        "npm:graceful-fs@4.2.11:node_modules/graceful-fs",
-        "npm:universalify@2.0.1:node_modules/universalify"
-      ]
-    },
-    {
       "ref": "npm:jszip@3.10.1:node_modules/jszip",
       "dependsOn": [
         "npm:lie@3.3.0:node_modules/lie",
@@ -7540,26 +6588,10 @@
       ]
     },
     {
-      "ref": "npm:lazy-val@1.0.5:node_modules/lazy-val",
-      "dependsOn": []
-    },
-    {
       "ref": "npm:lie@3.3.0:node_modules/lie",
       "dependsOn": [
         "npm:immediate@3.0.6:node_modules/immediate"
       ]
-    },
-    {
-      "ref": "npm:lodash.escaperegexp@4.1.2:node_modules/lodash.escaperegexp",
-      "dependsOn": []
-    },
-    {
-      "ref": "npm:lodash.isequal@4.5.0:node_modules/lodash.isequal",
-      "dependsOn": []
-    },
-    {
-      "ref": "npm:ms@2.1.3:node_modules/ms",
-      "dependsOn": []
     },
     {
       "ref": "npm:pako@1.0.11:node_modules/pako",
@@ -7606,15 +6638,7 @@
       "dependsOn": []
     },
     {
-      "ref": "npm:sax@1.6.0:node_modules/sax",
-      "dependsOn": []
-    },
-    {
       "ref": "npm:scheduler@0.27.0:node_modules/scheduler",
-      "dependsOn": []
-    },
-    {
-      "ref": "npm:semver@7.7.4:node_modules/electron-updater/node_modules/semver",
       "dependsOn": []
     },
     {
@@ -7626,14 +6650,6 @@
       "dependsOn": [
         "npm:safe-buffer@5.1.2:node_modules/jszip/node_modules/safe-buffer"
       ]
-    },
-    {
-      "ref": "npm:tiny-typed-emitter@2.1.0:node_modules/tiny-typed-emitter",
-      "dependsOn": []
-    },
-    {
-      "ref": "npm:universalify@2.0.1:node_modules/universalify",
-      "dependsOn": []
     },
     {
       "ref": "npm:util-deprecate@1.0.2:node_modules/util-deprecate",

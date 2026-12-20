@@ -11,7 +11,8 @@ const ERROR_MESSAGES: Record<UpdateErrorCode, string> = {
   metadata: '배포 정보를 확인할 수 없어 진행하지 않았습니다. 공식 배포 페이지에서 직접 확인해 주세요.',
   policy: '안정 버전 업데이트 정책에 맞지 않아 적용을 차단했습니다.',
   configuration: '업데이트 보안 설정을 확인할 수 없어 요청을 차단했습니다.',
-  install: '이전 업데이트 설치를 시작하지 못했거나 완료하지 못했습니다.',
+  install: '지난 업데이트 설치를 마치지 못했어요. 받아 둔 설치 파일로 다시 설치할 수 있어요.',
+  disk: '저장 공간이 부족해 업데이트를 받지 못했어요. 공간을 비운 뒤 다시 시도해 주세요.',
   internal: '업데이트를 처리하지 못했습니다. 공식 배포 페이지에서 직접 받아 주세요.'
 }
 
@@ -29,6 +30,7 @@ function waitSeconds(snapshot: UpdateSnapshot, now: number): number {
 function statusText(snapshot: UpdateSnapshot, now: number): string {
   switch (snapshot.phase) {
     case 'idle':
+      if (snapshot.updatedTo) return `업데이트했어요. 지금 ${snapshot.updatedTo} 버전이에요.`
       return '지금 확인을 누르면 공식 배포 페이지의 최신 버전과 비교합니다.'
     case 'checking':
       return '최신 버전을 확인하고 있습니다…'
@@ -37,7 +39,7 @@ function statusText(snapshot: UpdateSnapshot, now: number): string {
     case 'available':
       return snapshot.delivery === 'manual'
         ? `새 버전 ${snapshot.availableVersion ?? ''} 설치 파일을 공식 배포 페이지에서 받아 주세요.`
-        : `${snapshot.availableVersion ?? '새'} 버전을 다운로드할 수 있습니다.`
+        : `${snapshot.availableVersion ?? '새'} 버전으로 앱 안에서 업데이트할 수 있어요.`
     case 'downloading':
       return snapshot.cancelRequested
         ? '다운로드를 취소하고 있습니다…'
@@ -158,7 +160,7 @@ export default function UpdateDialog({ open, snapshot, onClose }: Props) {
             onClick={() => run(window.api.downloadUpdate)}
           >
             <Icon name="save" />
-            다운로드
+            지금 업데이트
           </button>
         )}
         {snapshot.phase === 'downloaded' && (
@@ -178,6 +180,15 @@ export default function UpdateDialog({ open, snapshot, onClose }: Props) {
             disabled={snapshot.cancelRequested}
           >
             {snapshot.cancelRequested ? '취소 중…' : '다운로드 취소'}
+          </button>
+        )}
+        {failed && snapshot.errorCode === 'install' && snapshot.canReinstall && (
+          <button
+            type="button"
+            className="btn btn--primary btn--mid"
+            onClick={() => run(window.api.reinstallUpdate)}
+          >
+            다시 설치하기
           </button>
         )}
         {(manual || failed) && (

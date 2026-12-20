@@ -1,63 +1,39 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UpdatePrefs } from '../../src/preload/api'
 
-const mocks = vi.hoisted(() => {
-  class NsisUpdater {
-    verifyUpdateCodeSignature = async (): Promise<null> => null
-    on = vi.fn()
-    removeListener = vi.fn()
-    checkForUpdates = vi.fn()
-  }
-  return {
-    NsisUpdater,
-    updater: new NsisUpdater(),
-    fetchSmallJson: vi.fn(),
-    reconcile: vi.fn(async () => false),
-    prefs: { autoCheck: true, snoozeUntil: null, skippedVersion: null } as UpdatePrefs,
-    savePrefs: vi.fn<(prefs: UpdatePrefs) => Promise<void>>(async () => undefined),
-    signing: false,
-    publisher: 'Test Publisher'
-  }
-})
+const mocks = vi.hoisted(() => ({
+  fetchSmallJson: vi.fn(),
+  prefs: { autoCheck: true, snoozeUntil: null, skippedVersion: null } as UpdatePrefs,
+  savePrefs: vi.fn<(prefs: UpdatePrefs) => Promise<void>>(async () => undefined),
+  quit: vi.fn(),
+  userData: ''
+}))
 vi.mock('electron', () => ({
-  app: { isPackaged: true, getVersion: () => '0.2.2' },
+  app: {
+    isPackaged: true,
+    getVersion: () => '0.2.2',
+    getPath: () => mocks.userData,
+    quit: mocks.quit
+  },
   dialog: {},
   ipcMain: {},
   net: {}
 }))
-vi.mock('electron-updater', () => ({
-  autoUpdater: mocks.updater,
-  NsisUpdater: mocks.NsisUpdater,
-  CancellationToken: class {}
-}))
 vi.mock('../../src/main/httpJson', () => ({ fetchSmallJson: mocks.fetchSmallJson }))
 vi.mock('../../src/main/store', () => ({
-  reconcileUpdateInstallMarker: mocks.reconcile,
   getUpdatePrefs: async () => ({ ...mocks.prefs }),
   saveUpdatePrefs: mocks.savePrefs
 }))
-// 게시자 정보는 모두 채워져 있고 signing 만 다른 정책
 vi.mock('../../release-policy.json', () => ({
   default: {
     channel: 'stable',
     repository: { slug: 'owner/repo' },
-    release: { allowDowngrade: false, blockedVersions: [] },
-    windows: {
-      get signing() {
-        return mocks.signing
-      },
-      publisherName: 'Test Publisher',
-      certificateSubject: 'CN=Test Publisher',
-      certificateThumbprint: 'A'.repeat(40)
-    }
+    release: { allowDowngrade: false, blockedVersions: [] }
   }
-}))
-vi.mock('node:fs', async (original) => ({
-  ...(await original<typeof import('node:fs')>()),
-  readFileSync: () => `publisherName: ${mocks.publisher}\n`
 }))
 const { UpdateManager } = await import('../../src/main/updateManager')
 
+// 공개키가 비어 있는 배포본(지금 상태)과 같다
 const create = () =>
   new UpdateManager({
     publish: () => undefined,
@@ -69,26 +45,17 @@ beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 })
   vi.clearAllMocks()
   mocks.prefs = { autoCheck: true, snoozeUntil: null, skippedVersion: null }
-  Object.defineProperty(process, 'resourcesPath', { value: 'C:\\app\\resources', configurable: true })
   Object.defineProperty(process, 'platform', { value: 'win32', configurable: true })
 })
 
-describe('자동 업데이트 시작 조건', () => {
-  it('게시자 정보가 모두 맞아도 signing 이 true 가 아니면 켜지지 않는다', async () => {
-    mocks.signing = false
+describe('앱 안 업데이트 시작 조건', () => {
+  it('공개키가 비어 있으면 켜지지 않고 직접 확인은 페이지 비교만 한다', async () => {
+    mocks.fetchSmallJson.mockResolvedValue({ draft: false, prerelease: false, tag_name: 'v0.3.0' })
     const manager = create()
     await manager.initialize()
     expect(manager.isSupported()).toBe(false)
-    expect(mocks.updater.on).not.toHaveBeenCalled()
-    await manager.checkForUpdates()
-    expect(mocks.updater.checkForUpdates).not.toHaveBeenCalled()
-  })
-
-  it('signing 이 true 이고 게시자 정보가 맞으면 켜진다', async () => {
-    mocks.signing = true
-    const manager = create()
-    await manager.initialize()
-    expect(manager.isSupported()).toBe(true)
+    expect(await manager.checkForUpdates()).toMatchObject({ phase: 'available', delivery: 'manual' })
+    expect(await manager.downloadUpdate()).toMatchObject({ phase: 'available' })
   })
 })
 
@@ -97,7 +64,6 @@ describe('수동 확인의 다시 확인 대기', () => {
     ['새 버전이 있을 때', 'v0.3.0', 'available'],
     ['최신일 때', 'v0.2.2', 'no-update']
   ])('%s도 10초 동안 다시 요청하지 않고 그 시각을 알린다', async (_name, tag, phase) => {
-    mocks.signing = false
     mocks.fetchSmallJson.mockResolvedValue({ draft: false, prerelease: false, tag_name: tag })
     const manager = create()
     await manager.initialize()
@@ -120,7 +86,6 @@ describe('새 버전 알림 (서명 없는 설치본)', () => {
     body: '## 바뀐 점\r\n- <b>하나</b>'
   })
   const start = async () => {
-    mocks.signing = false
     const manager = create()
     await manager.initialize()
     await manager.checkAtStart()
@@ -164,7 +129,6 @@ describe('새 버전 알림 (서명 없는 설치본)', () => {
   it('시작 확인 중에 직접 누르면 요청을 늘리지 않고 실패를 알린다', async () => {
     let fail!: (error: Error) => void
     mocks.fetchSmallJson.mockReturnValueOnce(new Promise((_resolve, reject) => (fail = reject)))
-    mocks.signing = false
     const manager = create()
     await manager.initialize()
     const atStart = manager.checkAtStart()

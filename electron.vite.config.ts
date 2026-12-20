@@ -4,9 +4,12 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   main: {
-    // updater와 그 전이 의존성은 app.asar에 번들해 node_modules 없는 설치본에서도 동작시킨다.
-    plugins: [externalizeDepsPlugin({ exclude: ['electron-updater'] })],
-    build: { outDir: 'out/main' }
+    plugins: [externalizeDepsPlugin()],
+    build: {
+      outDir: 'out/main',
+      // 세 앱이 같은 바이트로 쓰는 업데이트 공용 파일(CommonJS)을 main 묶음에 넣는다.
+      commonjsOptions: { include: [/publisher-update\.js$/, /node_modules/] }
+    }
   },
   preload: {
     plugins: [externalizeDepsPlugin()],

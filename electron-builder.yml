@@ -17,7 +17,8 @@ directories:
 
 # 코드서명 인증서 확보 전까지 미서명 빌드. 인증서 확보 시 release-policy.json의
 # windows.signing을 true로 올리고 forceCodeSigning과 아래 win 서명 옵션을 되살린다.
-# 서명이 없는 동안 앱은 자동 설치 대신 공식 배포 페이지를 안내한다(src/main/updateManager.ts).
+# 설치 파일에 인증서 서명이 없어 electron-updater 는 쓰지 않는다. 앱 안 업데이트는 게시자 서명 목록(Ed25519)으로 확인하고
+# (src/main/publisher-update.js · update-product.json), 공개키가 비어 있는 동안은 공식 배포 페이지를 안내한다(src/main/updateManager.ts).
 forceCodeSigning: false
 
 # 설치파일 최대 압축
@@ -28,7 +29,7 @@ electronLanguages:
   - ko
   - en-US
 
-# asar 패킹. renderer 의존성과 electron-updater는 out/에 번들되어 런타임 node_modules가 없다.
+# asar 패킹. renderer 의존성은 out/에 번들되어 런타임 node_modules가 없다.
 files:
   - out/**/*
   - package.json
