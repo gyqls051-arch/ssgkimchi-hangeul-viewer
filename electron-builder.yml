@@ -69,7 +69,7 @@ win:
 nsis:
   # 설치·제거는 현재 사용자 한 가지로만 한다(관리자·모든 사용자 선택과 설치 폴더 선택 없음).
   # 이미 다른 폴더에 설치한 사용자는 레지스트리의 기존 설치 폴더를 그대로 이어 쓴다.
-  # 예전에 모든 사용자용으로 설치한 사람은 resources/installer.nsh 의 customInit 이 안내 후 멈춘다.
+  # /allusers 요청·관리자 권한 실행·예전 모든 사용자용 설치는 resources/installer.nsh 의 customInit 이 안내 후 멈춘다.
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: false

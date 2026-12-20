@@ -42,13 +42,21 @@ describe('Windows 파일 연결 설치 동작', () => {
     expect(nsis).not.toContain('DeleteRegKey SHELL_CONTEXT "Software\\Classes\\.${EXT}"')
   })
 
-  it('공개 0.2.2의 generic ProgID는 우리 실행 파일을 가리킬 때만 정리한다', () => {
+  it('공개 0.2.2의 generic ProgID는 전체 경로가 우리 설치 폴더 안일 때만 정리한다', () => {
     for (const name of legacy) expect(nsis).toContain(name)
-    expect(nsis).toContain('!insertmacro SSGKIMCHI_COMMAND_ENDS_WITH_APP_EXE "${APP_EXECUTABLE_FILENAME}"')
-    expect(nsis).toContain('!insertmacro SSGKIMCHI_COMMAND_ENDS_WITH_APP_EXE "${SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME}"')
     expect(nsis).toContain('SSGKIMCHI_CLEAN_LEGACY_PROGID')
+    expect(nsis).toContain('SSGKIMCHI_COMMAND_MATCHES_EXE')
+    expect(nsis).toContain('ReadRegStr $ssakPrevInstallDir HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation')
+    expect(nsis).toContain('ReadRegStr $R2 HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation')
+    for (const exe of ['${APP_EXECUTABLE_FILENAME}', '${SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME}']) {
+      expect(nsis).toContain(`!insertmacro SSGKIMCHI_COMMAND_MATCHES_EXE "${exe}" "$INSTDIR"`)
+      expect(nsis).toContain(`!insertmacro SSGKIMCHI_COMMAND_MATCHES_EXE "${exe}" "$ssakPrevInstallDir"`)
+      expect(nsis).toContain(`!insertmacro SSGKIMCHI_COMMAND_MATCHES_EXE "${exe}" "$R2"`)
+    }
+    expect(nsis).toContain('StrCpy $R1 `"${FOLDER}\\${EXEFILENAME}" "%1"`')
+    expect(nsis).toContain('StrCpy $R1 `${FOLDER}\\${EXEFILENAME} "%1"`')
+    expect(nsis).not.toContain('SSGKIMCHI_COMMAND_ENDS_WITH_APP_EXE')
     expect(nsis).not.toContain('SSGKIMCHI_MARK_LEGACY_PROGID')
-    expect(nsis).not.toContain('$installMode')
     expect(nsis.indexOf('SSGKIMCHI_CLEAN_LEGACY_PROGID "hwp"')).toBeLessThan(nsis.indexOf('SSGKIMCHI_REGISTER_OPEN_WITH "hwp"'))
   })
 
@@ -84,22 +92,35 @@ describe('Windows 파일 연결 설치 동작', () => {
   it('현재 사용자 한 가지로만 설치하고 설치 폴더를 고르지 않는다', () => {
     expect(builder).toMatch(/^ {2}allowElevation: false$/mu)
     expect(builder).toMatch(/^ {2}allowToChangeInstallationDirectory: false$/mu)
-    expect(nsis).toContain('!macro customInstallMode')
-    expect(nsis).toContain('StrCpy $isForceCurrentInstall "1"')
+    // NSIS 매크로 이름은 대소문자를 가리지 않아 multiUserUi.nsh 의 !ifmacrodef customInstallmode 와
+    // !insertmacro customInstallMode 가 모두 이 매크로를 찾는다(둘 다 정의하면 already exists 컴파일 오류).
+    expect(nsis).toContain('!macro customInstallMode\n  StrCpy $isForceCurrentInstall "1"\n!macroend')
+    expect(nsis.match(/^!macro customInstallmode$/imu)).toHaveLength(1)
   })
 
-  it('예전 모든 사용자 설치(HKLM)가 있으면 안내하고 정해진 종료 코드로 멈춘다', () => {
+  it('모든 사용자 설치 요청·모든 사용자 모드·관리자 실행은 옛 제거기를 부르기 전에 안내하고 멈춘다', () => {
     expect(nsis).toContain('!define SSGKIMCHI_EXIT_PER_MACHINE 5')
-    expect(nsis).toContain('ReadRegStr $0 HKLM "${UNINSTALL_REGISTRY_KEY}" UninstallString')
-    expect(nsis).toContain('ReadRegStr $1 HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation')
     expect(nsis).toContain(
-      '예전에 모든 사용자용으로 설치한 싹싹뷰어가 있어요. 설정 > 앱에서 먼저 제거한 뒤 다시 실행해 주세요. 설정과 최근 파일은 그대로 남아요.'
+      '싹싹뷰어는 현재 사용자용으로만 설치할 수 있어요. 관리자 권한으로 실행했거나 예전에 모든 사용자용으로 설치한 적이 있으면 설정 > 앱에서 제거한 뒤 관리자 권한 없이 다시 실행해 주세요. 설정과 최근 파일은 그대로 남아요.'
     )
     expect(nsis).toContain('${IfNot} ${Silent}')
     expect(nsis).toContain('SetErrorLevel ${SSGKIMCHI_EXIT_PER_MACHINE}')
     const from = nsis.indexOf('!macro customInit')
     const init = nsis.slice(from, nsis.indexOf('!macro customInstall\n', from))
+    expect(init).toContain('ReadRegStr $0 HKLM "${UNINSTALL_REGISTRY_KEY}" UninstallString')
+    expect(init).toContain('${OrIf} ${isForAllUsers}')
+    expect(init).toContain('${OrIf} ${UAC_IsAdmin}')
     expect(init.indexOf('ReadRegStr $0 HKLM')).toBeLessThan(init.indexOf('SetErrorLevel ${SSGKIMCHI_EXIT_PER_MACHINE}'))
+  })
+
+  it('HKLM에 설치 위치만 남고 제거 정보가 없으면 막지 않고 현재 사용자 모드로 돌린다', () => {
+    const from = nsis.indexOf('!macro customInit')
+    const init = nsis.slice(from, nsis.indexOf('!macro customInstall\n', from))
+    expect(init).not.toContain('HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation')
+    expect(init.indexOf('SetErrorLevel ${SSGKIMCHI_EXIT_PER_MACHINE}')).toBeLessThan(init.indexOf('${If} $installMode == "all"'))
+    expect(init).toContain('StrCpy $hasPerMachineInstallation "0"')
+    expect(init).toContain('StrCpy $hasPerUserInstallation "1"')
+    expect(init).toContain('!insertmacro setInstallModePerUser')
   })
 
   it('기본 설치·제거 순서를 쓰고 따로 만든 보호 조각·목록은 없다', () => {
