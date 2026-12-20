@@ -38,6 +38,9 @@ allowDevRenderer(app.isPackaged, process.env['ELECTRON_RENDERER_URL'])
 
 // app:// 스킴은 app ready 이전에 등록해야 한다.
 registerAppProtocolScheme()
+// 기존 설정·최근 파일 폴더(%APPDATA%\싹싹김치 한글뷰어)를 유지하려고 app 이름은 그대로 둔다.
+// userData 경로가 준비되기 전에 정해야 하므로 ready 이전에 둔다.
+app.setName('싹싹김치 한글뷰어')
 // electron-builder.yml 의 appId 와 같아야 설치된 바로가기와 작업 표시줄에서 한 앱으로 묶인다.
 app.setAppUserModelId('com.ssgkimchi.hangeulviewer')
 // 모든 세션에 걸리도록 첫 세션이 생기기 전에 등록한다.
@@ -435,8 +438,6 @@ if (!gotLock) {
   void app
     .whenReady()
     .then(async () => {
-      // 기존 설정·최근 파일 폴더(%APPDATA%\싹싹김치 한글뷰어)를 유지하려고 app 이름은 그대로 둔다.
-      app.setName('싹싹김치 한글뷰어')
       registerAppProtocolHandler()
       applySecurity(isDev)
 

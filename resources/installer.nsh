@@ -1,10 +1,13 @@
-; 싹싹뷰어(실행 파일 싹싹김치 한글뷰어.exe) 파일 연결 및 설치 화면 표시 이름.
+; 싹싹뷰어 파일 연결 및 설치 화면 표시 이름.
 ; electron-builder 의 fileAssociations 는 확장자 기본값을 덮어쓰므로 쓰지 않는다.
 ; 여기서는 앱 전용 ProgID만 만들고 각 확장자의 OpenWithProgids 에만 단다.
 
 !include LogicLib.nsh
 
-; productName/실행 파일/설치 경로는 유지하되, 설치·제거 화면 표시 이름은 "싹싹뷰어"로 통일한다.
+; 0.2.5 까지의 실행 파일. 지금 실행 파일은 electron-builder 가 넣는 APP_EXECUTABLE_FILENAME 이다.
+!define SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME "싹싹김치 한글뷰어.exe"
+
+; 덮어쓰기 설치의 이전 설치 경로와 appId/설정 폴더는 유지하되, 화면에 보이는 이름은 "싹싹뷰어"로 통일한다.
 !macro customHeader
   !pragma warning disable 6029
   Name "싹싹뷰어"
@@ -22,33 +25,39 @@
   Var /GLOBAL ssgkimchiLegacyPptx
 !endif
 
-; $R0 의 명령 끝이 이 앱 실행 파일을 여는 모양인지 본다. 결과는 $R9("1" 또는 "0").
+; $R0 의 명령 끝이 주어진 앱 실행 파일을 여는 모양인지 본다. 결과는 $R9 에 누적한다.
 ; 공개 0.2.2 는 실행 파일 경로를 따옴표로 감싸지 않았고, 이후 수동 등록은 감쌌을 수 있어 둘 다 본다.
+!macro SSGKIMCHI_COMMAND_ENDS_WITH_APP_EXE EXEFILENAME
+  ; …\name.exe "%1"
+  StrCpy $R1 "\${EXEFILENAME} $\"%1$\""
+  StrLen $R3 $R1
+  IntOp $R4 $R2 - $R3
+  ${If} $R4 >= 0
+    StrCpy $R5 $R0 $R3 $R4
+    ${If} $R5 == $R1
+      StrCpy $R9 "1"
+    ${EndIf}
+  ${EndIf}
+
+  ; …\name.exe" "%1"  (실행 파일 경로 전체가 따옴표 안에 있는 경우의 끝)
+  StrCpy $R1 "\${EXEFILENAME}$\" $\"%1$\""
+  StrLen $R3 $R1
+  IntOp $R4 $R2 - $R3
+  ${If} $R4 >= 0
+    StrCpy $R5 $R0 $R3 $R4
+    ${If} $R5 == $R1
+      StrCpy $R9 "1"
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+; $R0 의 명령 끝이 현재 실행 파일 또는 0.2.5 까지의 실행 파일을 여는 모양인지 본다.
+; 결과는 $R9("1" 또는 "0"). 실행 파일 이름이 바뀐 덮어쓰기 설치에서도 옛 연결을 놓치지 않게 한다.
 !macro SSGKIMCHI_COMMAND_POINTS_TO_APP
   StrCpy $R9 "0"
-
-  ; …\싹싹김치 한글뷰어.exe "%1"
-  StrCpy $R1 "\${APP_EXECUTABLE_FILENAME} $\"%1$\""
   StrLen $R2 $R0
-  StrLen $R3 $R1
-  IntOp $R4 $R2 - $R3
-  ${If} $R4 >= 0
-    StrCpy $R5 $R0 $R3 $R4
-    ${If} $R5 == $R1
-      StrCpy $R9 "1"
-    ${EndIf}
-  ${EndIf}
-
-  ; …\싹싹김치 한글뷰어.exe" "%1"  (실행 파일 경로 전체가 따옴표 안에 있는 경우의 끝)
-  StrCpy $R1 "\${APP_EXECUTABLE_FILENAME}$\" $\"%1$\""
-  StrLen $R3 $R1
-  IntOp $R4 $R2 - $R3
-  ${If} $R4 >= 0
-    StrCpy $R5 $R0 $R3 $R4
-    ${If} $R5 == $R1
-      StrCpy $R9 "1"
-    ${EndIf}
-  ${EndIf}
+  !insertmacro SSGKIMCHI_COMMAND_ENDS_WITH_APP_EXE "${APP_EXECUTABLE_FILENAME}"
+  !insertmacro SSGKIMCHI_COMMAND_ENDS_WITH_APP_EXE "${SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME}"
 !macroend
 
 ; 이전 설치를 지우기 전에 generic ProgID 가 우리 앱을 가리키는지 표시한다.
@@ -96,45 +105,66 @@
   WriteRegStr SHELL_CONTEXT "Software\Classes\${PROGID}\shell\open\command" "" "$\"$appExe$\" $\"%1$\""
 !macroend
 
-; .lnk 파일의 대상 경로를 IShellLinkW + IPersistFile 로 읽어 $R0 에 담는다.
-; 읽지 못하거나 대상 파일이 없으면 빈 문자열을 돌려주어(fail-closed) 남의 바로가기를 건드리지 않는다.
+; .lnk 파일의 대상 경로를 IShellLinkW + IPersistFile 로 읽어 $R8 에 담는다.
+; 읽지 못하면 빈 문자열을 돌려주어(fail-closed) 남의 바로가기를 건드리지 않는다.
+!macro SSGKIMCHI_READ_SHORTCUT_TARGET LNKPATH
+  Push $0
+  Push $1
+  Push $2
+  Push $R0
+  StrCpy $R8 ""
+  StrCpy $R0 ""
+  System::Call 'ole32::CoCreateInstance(g "{00021401-0000-0000-C000-000000000046}", p 0, i 1, g "{000214F9-0000-0000-C000-000000000046}", *p .r1) i .r0'
+  ${If} $0 == 0
+  ${AndIf} $1 != 0
+    ; IShellLinkW::QueryInterface(IID_IPersistFile, &ppf)
+    System::Call '$1->0(g "{0000010B-0000-0000-C000-000000000046}", *p .r2) i .r0'
+    ${If} $0 == 0
+    ${AndIf} $2 != 0
+      ; IPersistFile::Load(LNKPATH, STGM_READ=0)
+      System::Call '$2->5(w `${LNKPATH}`, i 0) i .r0'
+      ${If} $0 == 0
+        ; IShellLinkW::GetPath(buf, NSIS_MAX_STRLEN, NULL, 0) — S_OK(0) 일 때만 경로 채택
+        System::Call '$1->3(w .R0, i ${NSIS_MAX_STRLEN}, p 0, i 0) i .r0'
+        ${If} $0 == 0
+          StrCpy $R8 $R0
+        ${EndIf}
+      ${EndIf}
+      System::Call '$2->2()'
+    ${EndIf}
+    System::Call '$1->2()'
+  ${EndIf}
+  Pop $R0
+  Pop $2
+  Pop $1
+  Pop $0
+!macroend
+
+; 대상 경로가 현재/이전 우리 실행 파일로 확인될 때만 지운다. 확인할 수 없거나 다른 프로그램이면 남긴다.
 !macro SSGKIMCHI_DELETE_OUR_SHORTCUT LNKPATH
   ${If} ${FileExists} `${LNKPATH}`
-    Push $0
-    Push $1
-    Push $2
-    Push $R0
-    StrCpy $R0 ""
-    System::Call 'ole32::CoCreateInstance(g "{00021401-0000-0000-C000-000000000046}", p 0, i 1, g "{000214F9-0000-0000-C000-000000000046}", *p .r1) i .r0'
-    ${If} $0 == 0
-    ${AndIf} $1 != 0
-      ; IShellLinkW::QueryInterface(IID_IPersistFile, &ppf)
-      System::Call '$1->0(g "{0000010B-0000-0000-C000-000000000046}", *p .r2) i .r0'
-      ${If} $0 == 0
-      ${AndIf} $2 != 0
-        ; IPersistFile::Load(LNKPATH, STGM_READ=0)
-        System::Call '$2->5(w `${LNKPATH}`, i 0) i .r0'
-        ${If} $0 == 0
-          ; IShellLinkW::GetPath(buf, NSIS_MAX_STRLEN, NULL, 0) — S_OK(0) 일 때만 경로 채택
-          System::Call '$1->3(w .R0, i ${NSIS_MAX_STRLEN}, p 0, i 0) i .r0'
-          ${If} $0 != 0
-            StrCpy $R0 ""
-          ${EndIf}
-        ${EndIf}
-        System::Call '$2->2()'
-      ${EndIf}
-      System::Call '$1->2()'
-    ${EndIf}
-    ; 대상 경로가 우리 실행 파일로 확인될 때만 지운다. 확인할 수 없거나 다른 프로그램이면 남긴다.
-    ${If} $R0 != ""
-    ${AndIf} $R0 == "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+    !insertmacro SSGKIMCHI_READ_SHORTCUT_TARGET `${LNKPATH}`
+    ${If} $R8 == "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+    ${OrIf} $R8 == "$INSTDIR\${SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME}"
       WinShell::UninstShortcut `${LNKPATH}`
       Delete `${LNKPATH}`
     ${EndIf}
-    Pop $R0
-    Pop $2
-    Pop $1
-    Pop $0
+  ${EndIf}
+!macroend
+
+; 이름은 이미 "싹싹뷰어"인데 대상만 옛 실행 파일인 바로가기를 덮어쓰기 설치 뒤 고친다.
+; electron-builder 가 바로가기를 새로 만들지 않은 드문 경우(중단된 설치 흔적 등)를 위한 것이며,
+; 대상이 우리 옛 실행 파일로 확인될 때만 바꾼다.
+!macro SSGKIMCHI_REFRESH_RENAMED_SHORTCUT LNKPATH
+  ${If} ${FileExists} `${LNKPATH}`
+    !insertmacro SSGKIMCHI_READ_SHORTCUT_TARGET `${LNKPATH}`
+    ${If} $R8 == "$INSTDIR\${SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME}"
+      WinShell::UninstShortcut `${LNKPATH}`
+      Delete `${LNKPATH}`
+      CreateShortCut `${LNKPATH}` "$appExe" "" "$appExe" 0 "" "" "${APP_DESCRIPTION}"
+      ClearErrors
+      WinShell::SetLnkAUMI `${LNKPATH}` "${APP_ID}"
+    ${EndIf}
   ${EndIf}
 !macroend
 
@@ -180,6 +210,13 @@
   !insertmacro SSGKIMCHI_REGISTER_OPEN_WITH "xlsx" "Ssgkimchi.HangeulViewer.xlsx" "Excel 문서"
   !insertmacro SSGKIMCHI_REGISTER_OPEN_WITH "pptx" "Ssgkimchi.HangeulViewer.pptx" "PowerPoint 문서"
 
+  ; 이전 제거 관리자가 놓친 옛 실행 파일만 정확히 지운다. 설치 폴더는 이 앱 전용이다.
+  ${If} ${FileExists} "$INSTDIR\${SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME}"
+    Delete "$INSTDIR\${SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME}"
+  ${EndIf}
+
+  !insertmacro SSGKIMCHI_REFRESH_RENAMED_SHORTCUT $newDesktopLink
+  !insertmacro SSGKIMCHI_REFRESH_RENAMED_SHORTCUT $newStartMenuLink
   !insertmacro SSGKIMCHI_CLEAN_LEGACY_SHORTCUTS
 
   System::Call 'shell32::SHChangeNotify(i, i, i, i) v (0x08000000, 0, 0, 0)'

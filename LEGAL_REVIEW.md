@@ -6,7 +6,7 @@
 
 | 항목 | 현재 처리 |
 |------|-----------|
-| 앱 코드와 표시 | `LICENSE`(싹싹김치 프리웨어 라이선스)를 적용합니다. 보이는 앱 이름은 **싹싹뷰어**이며 `productName`·`appId`·설정 폴더·업데이트 주소는 기존 값을 유지합니다 |
+| 앱 코드와 표시 | `LICENSE`(싹싹김치 프리웨어 라이선스)를 적용합니다. 보이는 앱 이름과 `productName`·실행 파일은 **싹싹뷰어**로 맞추고, `appId`·설정 폴더·업데이트 주소는 기존 값을 유지합니다 |
 | PPTX 미리보기 | 오너 결정(2026-12-16)으로 제거한 `pptx-preview`와 그 하위 의존성은 계속 배제합니다. 대체 렌더러로 `@silurus/ooxml@0.91.2`(MIT)를 고정 도입했으며, npm tarball의 `LICENSE`·`THIRD_PARTY_NOTICES.md`가 GitHub 원문과 바이트 단위로 일치함을 확인했습니다. 도형 프리셋 데이터(`presets.json`)의 원본인 LibreOffice `presetShapeDefinitions.xml`(MPL-2.0) 고지·원본 주소·MPL-2.0 전문과 `pptx_parser_bg.wasm`에 들어갈 수 있는 Rust 크레이트 76개 전문을 고지와 SBOM에 실었습니다. 구형 `.ppt`는 안내와 기본 프로그램으로 열기만 제공합니다 |
 | `@rhwp/core` WASM | 들어갈 수 있는 Rust 크레이트 99개와 라이선스 전문을 고지와 SBOM에 실었습니다. 빌드 기록이 아니라 잠금 파일에서 구한 목록이라 실제보다 넉넉할 수 있습니다 |
 | PDF.js 글꼴과 CMap | Foxit 글꼴, Liberation Sans 글꼴, Adobe CMap의 라이선스 원문을 함께 넣습니다 |

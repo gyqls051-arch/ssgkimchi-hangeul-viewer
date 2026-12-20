@@ -5,12 +5,13 @@
  * argv(파일연결) 경로로 연다(패키지 모드는 SSGKIMCHI_OPEN_ON_START 미사용).
  */
 import { _electron as electron } from 'playwright-core'
-import { mkdtempSync, readdirSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const root = process.cwd()
-const exe = join(root, 'release', 'win-unpacked', '싹싹김치 한글뷰어.exe')
+const productExecutable = JSON.parse(readFileSync(join(root, 'release-policy.json'), 'utf8')).windows.productExecutable
+const exe = join(root, 'release', 'win-unpacked', productExecutable)
 const dir = process.argv[2] ? join(root, process.argv[2]) : join(root, 'tests', 'fixtures', 'stress')
 const TIMEOUT = 45000
 
