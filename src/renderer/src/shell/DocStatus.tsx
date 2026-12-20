@@ -7,6 +7,8 @@ export interface DocProblem {
   cause: string
   fix: string
   detail?: string
+  /** 같은 파일을 다시 읽어도 결과가 바뀌지 않는 실패면 false. 다시 시도 단추를 숨긴다. */
+  retry?: boolean
   /** 고장이 아니라 미리보기가 없는 형식. 다시 시도 대신 기본 프로그램으로 열기를 준다(넘길 수 있을 때만). */
   previewOff?: 'default-app' | 'guide-only'
 }
@@ -78,7 +80,7 @@ export function DocError({ problem, className = '' }: { problem: DocProblem; cla
       <p className="doc-status__text">{problem.cause}</p>
       <p className="doc-status__text">{problem.fix}</p>
       <div className="doc-status__actions">
-        {!problem.previewOff && (
+        {!problem.previewOff && problem.retry !== false && (
           <button type="button" className="btn btn--mid" onClick={retry}>
             다시 시도
           </button>

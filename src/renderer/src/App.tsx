@@ -64,6 +64,8 @@ export default function App() {
     activeOpenRef.current = null
     setOpening(false)
     setFailure(null)
+    // 이전 문서 화면에서 띄운 안내(인쇄 비활성 등)는 새 문서 화면에 남기지 않는다.
+    setNotice(null)
     const resolved = resolveViewer(d.name, new Uint8Array(d.bytes))
     log.info(`열기: ${d.name} → ${resolved.id}`)
     setDoc(d)
@@ -77,6 +79,7 @@ export default function App() {
     setDoc(null)
     setEntry(null)
     setFailure(next)
+    setNotice(null)
   }, [])
 
   const cancelOpening = useCallback(() => {
@@ -90,6 +93,7 @@ export default function App() {
     const ticket: OpenTicket = `local:${++localOpenRef.current}`
     activeOpenRef.current = ticket
     setOpening(true)
+    setNotice(null)
     // pathless File 읽기가 새 사용자 의도이므로, 이전 main descriptor read를 즉시 무효화한다.
     window.api.cancelPendingOpen(++cancelsRef.current)
     return (result: LocalOpenResult) => {
@@ -111,6 +115,7 @@ export default function App() {
       if (cancels !== cancelsRef.current) return
       activeOpenRef.current = `main:${seq}`
       setOpening(true)
+      setNotice(null)
     })
     const offCancelled = window.api.onOpenCancelled((seq) => {
       if (activeOpenRef.current !== `main:${seq}`) return
@@ -247,6 +252,7 @@ export default function App() {
     setFailure(null)
     setDoc(null)
     setEntry(null)
+    setNotice(null)
     // 닫기 버튼이 unmount된 뒤 남아 있는 열기 버튼으로 키보드 포커스를 옮긴다.
     requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('#open-document-button')?.focus())
   }, [cancelOpening])

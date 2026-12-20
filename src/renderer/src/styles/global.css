@@ -737,6 +737,8 @@ button {
   font-weight: 840;
   line-height: 1.15;
   letter-spacing: -0.055em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   text-wrap: balance;
 }
 .doc-status__text {

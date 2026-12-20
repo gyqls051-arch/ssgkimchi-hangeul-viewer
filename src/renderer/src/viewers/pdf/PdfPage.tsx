@@ -15,6 +15,10 @@ interface Props {
   onVisible?: (pageNumber: number, ratio: number) => void
   /** 페이지 래퍼 엘리먼트 등록 (페이지 이동 스크롤용) */
   registerEl?: (pageNumber: number, el: HTMLDivElement | null) => void
+  /** 찾기로 일치한 검색어(이 쪽에 결과가 있을 때만). 텍스트 레이어에 표시한다. */
+  findQuery?: string
+  /** 현재 이동한 검색 결과가 이 쪽이면 더 진하게 표시한다. */
+  findActive?: boolean
 }
 
 /** 본문 PDF 페이지 — 가시 영역에서만 현재 배율로 렌더 (공용 훅 사용) */
@@ -25,7 +29,9 @@ export default function PdfPage({
   pageSize,
   estHeight,
   onVisible,
-  registerEl
+  registerEl,
+  findQuery,
+  findActive
 }: Props) {
   const computeViewport = useCallback(
     (page: PDFPageProxy) => page.getViewport({ scale }),
@@ -40,7 +46,7 @@ export default function PdfPage({
     pdf,
     pageNumber,
     computeViewport,
-    { onVisible: handleVisible, textLayer: true, linkLayer: true }
+    { onVisible: handleVisible, textLayer: true, linkLayer: true, findQuery, findActive }
   )
 
   const refCb = useCallback(

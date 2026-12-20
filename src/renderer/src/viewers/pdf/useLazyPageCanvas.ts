@@ -4,6 +4,7 @@ import type { PDFDocumentProxy, PDFPageProxy, PageViewport } from 'pdfjs-dist'
 import { createLogger } from '../../lib/logger'
 import { useInView } from '../../lib/useInView'
 import type { PageSize } from './pageSizes'
+import { applyFindHighlight, clearFindHighlight } from './findHighlight'
 
 const log = createLogger('pdf')
 type RenderTask = ReturnType<PDFPageProxy['render']>
@@ -51,6 +52,10 @@ export interface LazyCanvasOptions {
   textLayer?: boolean
   /** 외부 URL 링크 주석을 클릭 가능한 <a> 로 렌더 */
   linkLayer?: boolean
+  /** 이 쪽에서 찾기로 일치한 검색어(없으면 빈 문자열). 텍스트 레이어에 표시한다. */
+  findQuery?: string
+  /** 현재 이동한 검색 결과가 있는 쪽이면 더 진하게 표시한다. */
+  findActive?: boolean
 }
 
 /**
@@ -74,6 +79,12 @@ export function useLazyPageCanvas(
   const { inView, setRef } = useInView(options?.onVisible, options?.rootMargin)
   const wantTextLayer = options?.textLayer ?? false
   const wantLinkLayer = options?.linkLayer ?? false
+  const findQuery = options?.findQuery ?? ''
+  const findActive = options?.findActive ?? false
+  // 텍스트 레이어가 늦게 그려진 뒤에도 최신 검색어로 표시하도록 ref 로 들고 있는다.
+  const findRef = useRef({ query: findQuery, active: findActive })
+  findRef.current.query = findQuery
+  findRef.current.active = findActive
 
   // 가시 상태에서 렌더 (computeViewport 변경 = 줌 변경 시 재렌더)
   useEffect(() => {
@@ -131,12 +142,15 @@ export function useLazyPageCanvas(
           textLayer
             .render()
             .then(() => {
+              if (cancelled || !tl.isConnected) return
               // selecting 토글이 작동하도록 endOfContent 요소를 직접 추가
               // (선택이 마지막 줄 너머로 번지지 않게)
-              if (cancelled || !tl.isConnected || tl.querySelector('.endOfContent')) return
-              const eoc = document.createElement('div')
-              eoc.className = 'endOfContent'
-              tl.appendChild(eoc)
+              if (!tl.querySelector('.endOfContent')) {
+                const eoc = document.createElement('div')
+                eoc.className = 'endOfContent'
+                tl.appendChild(eoc)
+              }
+              applyFindHighlight(pageNumber, tl, findRef.current.query, findRef.current.active)
             })
             .catch(() => {
               /* 취소/실패는 무시 (선택 못 할 뿐) */
@@ -198,6 +212,7 @@ export function useLazyPageCanvas(
       cancelled = true
       task?.cancel()
       textLayer?.cancel()
+      clearFindHighlight(pageNumber)
       renderedTextHost?.replaceChildren()
       renderedLinkHost?.replaceChildren()
       if (renderedCanvas) {
@@ -206,6 +221,13 @@ export function useLazyPageCanvas(
       }
     }
   }, [inView, pdf, pageNumber, computeViewport, wantTextLayer, wantLinkLayer])
+
+  // 검색어나 현재 결과 쪽이 바뀌면 다시 그리지 않고 표시만 갱신한다.
+  useEffect(() => {
+    const tl = textLayerRef.current
+    if (!wantTextLayer || !tl) return
+    applyFindHighlight(pageNumber, tl, findQuery, findActive)
+  }, [wantTextLayer, pageNumber, findQuery, findActive])
 
   return { setContainer: setRef, canvasRef, textLayerRef, linkLayerRef, visible: inView, size }
 }
