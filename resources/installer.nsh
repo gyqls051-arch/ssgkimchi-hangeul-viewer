@@ -8,6 +8,7 @@
 !define SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME "싹싹김치 한글뷰어.exe"
 !define SSGKIMCHI_LEGACY_UNINSTALL_FILENAME "Uninstall 싹싹김치 한글뷰어.exe"
 
+!include "legacy-viewer-guard.nsh"
 
 ; 예전에 "모든 사용자"로 설치한 싹싹뷰어(HKLM 제거 정보)가 있으면 설치하지 않고 이 코드로 끝낸다.
 !define SSGKIMCHI_EXIT_PER_MACHINE 5
@@ -227,6 +228,10 @@ Var ssakPrevInstallDir
   !insertmacro SSGKIMCHI_REGISTER_OPEN_WITH "pptx" "Ssgkimchi.HangeulViewer.pptx" "PowerPoint 문서"
 
   !insertmacro SSGKIMCHI_CLEAN_LEGACY_SHORTCUTS
+
+  ; 0.2.5(및 이전)의 옛 실행 파일·옛 제거기는 출처가 확인된 경우에만 새 설치 성공 뒤 분리한다.
+  !insertmacro SSGKIMCHI_DELETE_LEGACY_IF_OURS "$INSTDIR\${SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME}"
+  !insertmacro SSGKIMCHI_DELETE_LEGACY_IF_OURS "$INSTDIR\${SSGKIMCHI_LEGACY_UNINSTALL_FILENAME}"
 
   System::Call 'shell32::SHChangeNotify(i, i, i, i) v (0x08000000, 0, 0, 0)'
 
