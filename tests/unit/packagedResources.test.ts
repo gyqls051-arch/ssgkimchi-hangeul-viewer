@@ -21,7 +21,7 @@ beforeEach(async () => {
     await put(join(paths.root, name), `${name} 원문`)
     await put(join(paths.unpacked, 'resources', name), `${name} 원문`)
   }
-  for (const name of ['app.asar', 'app-update.yml']) {
+  for (const name of ['app.asar', 'app-update.yml', 'installed-files.txt']) {
     await put(join(paths.unpacked, 'resources', name), name)
   }
   await put(join(paths.runtime, 'LICENSE'), 'electron')

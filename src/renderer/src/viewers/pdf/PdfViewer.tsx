@@ -231,6 +231,9 @@ export default function PdfViewer({ doc }: ViewerProps) {
   })
 
   const pages = useMemo(() => Array.from({ length: numPages }, (_, i) => i + 1), [numPages])
+  const matchedPages = useMemo(() => new Set(matches), [matches])
+  const trimmedQuery = query.trim()
+  const activeMatchPage = matches[matchIdx]
   const estHeight = baseViewport ? baseViewport.h * scale : 800
   const searchStatus = searching
     ? '검색 중…'
@@ -449,6 +452,8 @@ export default function PdfViewer({ doc }: ViewerProps) {
                 estHeight={estHeight}
                 onVisible={handleVisible}
                 registerEl={registerEl}
+                findQuery={matchedPages.has(p) ? trimmedQuery : ''}
+                findActive={matchedPages.has(p) && activeMatchPage === p}
               />
             ))}
           </div>

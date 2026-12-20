@@ -6,6 +6,13 @@
 
 ; 0.2.5 까지의 실행 파일. 지금 실행 파일은 electron-builder 가 넣는 APP_EXECUTABLE_FILENAME 이다.
 !define SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME "싹싹김치 한글뷰어.exe"
+!define SSGKIMCHI_LEGACY_UNINSTALL_FILENAME "Uninstall 싹싹김치 한글뷰어.exe"
+
+; 설치 폴더 사용자 파일 보존·관리자 설치의 HKCU 제거기 차단은 공용 조각(ssak-install-guard.nsh)이 맡는다.
+; 앱 이름·ID 는 electron-builder 의 PRODUCT_NAME·PRODUCT_FILENAME·APP_GUID·UNINSTALL_APP_KEY 를 그대로 쓴다.
+; 0.2.5 이하가 함께 설치한 파일 중 공용 기본 목록에 없는 것만 여기서 더한다.
+!define SSAK_GUARD_EXTRA_LEGACY_FILES "싹싹김치 한글뷰어.exe|Uninstall 싹싹김치 한글뷰어.exe|resources\LICENSE|resources\THIRD_PARTY_NOTICES.txt|resources\LIBERATION_FONTS_LICENSE.txt|resources\PRETENDARD_FONT_LICENSE.txt|resources\PRIVACY.md|resources\SUPPORT.md|resources\sbom.cdx.json|resources\release-policy.json"
+!include "ssak-install-guard.nsh"
 
 ; 덮어쓰기 설치의 이전 설치 경로와 appId/설정 폴더는 유지하되, 화면에 보이는 이름은 "싹싹뷰어"로 통일한다.
 !macro customHeader
@@ -180,6 +187,7 @@
 !macroend
 
 !macro customInit
+  !insertmacro SSAK_GUARD_CHECK_BEFORE_UNINSTALL
   StrCpy $ssgkimchiLegacyHwp "0"
   StrCpy $ssgkimchiLegacyHwpx "0"
   StrCpy $ssgkimchiLegacyPdf "0"
@@ -196,6 +204,7 @@
 !macroend
 
 !macro customInstall
+  !insertmacro SSAK_GUARD_MARK_SELECTIVE_UNINSTALL
   !insertmacro SSGKIMCHI_CLEAN_MARKED_LEGACY_PROGID "hwp" "한글 문서" $ssgkimchiLegacyHwp
   !insertmacro SSGKIMCHI_CLEAN_MARKED_LEGACY_PROGID "hwpx" "한글 문서(HWPX)" $ssgkimchiLegacyHwpx
   !insertmacro SSGKIMCHI_CLEAN_MARKED_LEGACY_PROGID "pdf" "PDF 문서" $ssgkimchiLegacyPdf
@@ -223,6 +232,9 @@
 !macroend
 
 !macro customUnInstall
+  ; 옛 이름의 실행 파일·제거 관리자는 공용 조각의 현재 이름 삭제와 별개로 여기서 지운다.
+  Delete "$INSTDIR\${SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME}"
+  Delete "$INSTDIR\${SSGKIMCHI_LEGACY_UNINSTALL_FILENAME}"
   !insertmacro SSGKIMCHI_UNREGISTER_OPEN_WITH "hwp" "Ssgkimchi.HangeulViewer.hwp"
   !insertmacro SSGKIMCHI_UNREGISTER_OPEN_WITH "hwpx" "Ssgkimchi.HangeulViewer.hwpx"
   !insertmacro SSGKIMCHI_UNREGISTER_OPEN_WITH "pdf" "Ssgkimchi.HangeulViewer.pdf"

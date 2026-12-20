@@ -44,11 +44,11 @@ const MESSAGES: Record<OpenFailureCode, [cause: string, fix: string]> = {
     '한글(HWP·HWPX), PDF, Word(DOCX), Excel(XLSX), PowerPoint(PPTX) 파일을 열어 주세요.'
   ],
   'preview-off': [
-    '구형 PowerPoint(PPT) 형식은 직접 미리보기를 지원하지 않습니다. 최신 PPTX 형식은 바로 열 수 있습니다.',
+    '최신 PPTX 형식은 이 뷰어에서 바로 열 수 있습니다.',
     'PowerPoint처럼 이 컴퓨터에 연결된 프로그램으로 열거나, PPTX로 다시 저장해 열어 주세요.'
   ],
   'preview-off-self': [
-    '이 컴퓨터에서 PPT의 기본 프로그램이 싹싹뷰어로 되어 있어 같은 화면으로 돌아왔습니다.',
+    '이 컴퓨터에서 PPT의 기본 프로그램이 싹싹뷰어로 되어 있어 파일을 열면 같은 화면으로 돌아옵니다.',
     '탐색기에서 파일을 마우스 오른쪽 단추로 누르고 연결 프로그램 > 다른 앱 선택에서 PowerPoint 등을 골라 주세요.'
   ],
   unknown: [
@@ -70,5 +70,12 @@ export function openFailureProblem({ code, detail, seq }: OpenFailure): DocProbl
       previewOff: code === 'preview-off' && seq !== undefined ? 'default-app' : 'guide-only'
     }
   }
-  return { title: '파일을 열지 못했습니다', cause, fix, detail }
+  return {
+    title: '파일을 열지 못했습니다',
+    cause,
+    fix,
+    detail,
+    // 지원하지 않는 형식은 같은 파일을 다시 읽어도 결과가 같으므로 다시 시도 단추를 주지 않는다.
+    retry: code !== 'unsupported'
+  }
 }

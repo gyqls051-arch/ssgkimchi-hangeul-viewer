@@ -14,7 +14,7 @@ export const COPIED_RESOURCES = [
 ]
 
 /** 포장 과정에서 만들어져 저장소에 원본이 없는 파일 */
-const GENERATED_RESOURCES = ['app-update.yml', 'app.asar']
+const GENERATED_RESOURCES = ['app-update.yml', 'app.asar', 'installed-files.txt']
 
 /** 실행 파일 옆에 놓이는 Electron·Chromium 고지와 설치된 런타임 안의 원문 이름 */
 const RUNTIME_NOTICES = [

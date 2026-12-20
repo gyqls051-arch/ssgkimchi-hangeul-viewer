@@ -75,6 +75,14 @@
   display: block;
 }
 
+/* 찾기로 일치한 부분 — 텍스트 레이어 DOM 을 바꾸지 않고 CSS Custom Highlight API 로 칠한다 */
+::highlight(pdf-find) {
+  background-color: rgba(255, 214, 0, 0.45);
+}
+::highlight(pdf-find-active) {
+  background-color: rgba(255, 140, 0, 0.65);
+}
+
 /* PDF.js v6 텍스트 레이어 — 캔버스 위 투명 텍스트(선택/복사용).
    핵심: v6 는 --total-scale-factor 를 사용한다(JS에서 viewport.scale 로 설정). */
 .textLayer {
