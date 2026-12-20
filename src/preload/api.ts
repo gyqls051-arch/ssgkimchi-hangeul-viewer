@@ -105,6 +105,7 @@ export type UpdateErrorCode =
   | 'policy'
   | 'configuration'
   | 'install'
+  | 'blocked'
   | 'disk'
   | 'internal'
 

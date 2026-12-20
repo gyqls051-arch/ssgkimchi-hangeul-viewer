@@ -8,7 +8,7 @@
   StrCpy $9 "$INSTDIR"
   System::Call 'kernel32::SetEnvironmentVariableW(w "SSAK_INSTALL_GUARD_ROOT", w r9) i.r8'
   ${If} $8 != 0
-    nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -File "$PLUGINSDIR\ssak-safe-installed-files.ps1" -Mode ${MODE} -Manifest "$PLUGINSDIR\ssak-owned-files.json"'
+    nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\ssak-safe-installed-files.ps1" -Mode ${MODE} -Manifest "$PLUGINSDIR\ssak-owned-files.json"'
     Pop $8
     Pop $9
     System::Call 'kernel32::SetEnvironmentVariableW(w "SSAK_INSTALL_GUARD_ROOT", p 0)'
@@ -40,10 +40,32 @@
   ${EndIf}
 !macroend
 
+!macro SSAK_DELETE_OWN_UNINSTALLER
+  Push $R7
+  Push $R8
+  Push $R9
+  StrCpy $R9 "$INSTDIR\${UNINSTALL_FILENAME}"
+  ${If} ${FileExists} "$R9"
+  ${AndIfNot} ${FileExists} "$R9\*.*"
+    ClearErrors
+    ${StdUtils.HashFile} $R8 "SHA2-256" "$EXEPATH"
+    ${StdUtils.HashFile} $R7 "SHA2-256" "$R9"
+    ${If} $R8 != ""
+    ${AndIf} $R8 == $R7
+      ClearErrors
+      Delete "$R9"
+    ${EndIf}
+  ${EndIf}
+  Pop $R9
+  Pop $R8
+  Pop $R7
+!macroend
+
 !macro customRemoveFiles
   !insertmacro SSAK_RUN_FILE_GUARD RemoveOwned
   ${If} $8 != 0
     SetErrorLevel 87
     Abort "설치 파일의 소유 관계를 확인할 수 없습니다. 파일은 그대로 두었습니다."
   ${EndIf}
+  !insertmacro SSAK_DELETE_OWN_UNINSTALLER
 !macroend
