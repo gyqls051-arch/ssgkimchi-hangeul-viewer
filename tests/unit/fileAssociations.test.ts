@@ -113,8 +113,20 @@ describe('Windows 파일 연결 설치 동작', () => {
     expect(init.indexOf('ReadRegStr $0 HKLM')).toBeLessThan(init.indexOf('SetErrorLevel ${SSGKIMCHI_EXIT_PER_MACHINE}'))
   })
 
-  it('관리자 권한 실행은 막지 않는다(UAC를 끈 PC·기본 Administrator 계정에서도 설치)', () => {
-    expect(nsis).not.toContain('UAC_IsAdmin')
+  it('UAC 로 올라간 실행만 옛 제거기를 부르기 전에 막는다(토큰 TokenElevationType 2, 못 읽으면 관리자일 때만)', () => {
+    const elev = nsis.match(/!macro SSAK_BLOCK_UAC_ELEVATED EXIT_CODE[\s\S]*?!macroend/u)![0]
+    expect(elev).toContain('OpenProcessToken(p r2, i 8, *p .r3)')
+    expect(elev).toContain('GetTokenInformation(p r3, i 18, *i .r5, i 4,')
+    expect(elev).toContain('CloseHandle(p r3)')
+    expect(elev).toMatch(/\$5 == "0"\s+\$\{AndIf\} \$\{UAC_IsAdmin\}\s+StrCpy \$5 "2"/u)
+    expect(elev).toContain('관리자 권한 없이 설치해 주세요. 설치 파일을 그냥 두 번 누르면 돼요.')
+    expect(elev).toMatch(/\$\{If\} \$5 == "2"[\s\S]*SetErrorLevel \$\{EXIT_CODE\}[\s\S]*Quit/u)
+    expect(nsis.replace(elev, '')).not.toContain('UAC_IsAdmin')
+    expect(nsis).toMatch(/!macro customInit\n\s+!insertmacro SSAK_BLOCK_UAC_ELEVATED \$\{SSGKIMCHI_EXIT_PER_MACHINE\}\n/u)
+  })
+
+  it('UAC 를 끈 PC·기본 Administrator 계정(토큰 값 1)은 막지 않는다', () => {
+    expect(nsis).not.toMatch(/\$5 == "1"/u)
   })
 
   it('HKLM에 설치 위치만 남고 제거 정보가 없으면 막지 않고 현재 사용자 모드로 돌린다', () => {
