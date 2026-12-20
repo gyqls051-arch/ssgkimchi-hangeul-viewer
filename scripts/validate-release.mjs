@@ -184,8 +184,9 @@ function validatePolicy(policy) {
     assert(/^[0-9A-F]{40}$/u.test(certificateThumbprint), 'certificate thumbprint must normalize to 40 hexadecimal characters')
     assert(windows.requireTimestamp === true, 'Authenticode timestamps must be required')
   }
+  const displayName = requireString(windows.displayName, 'policy.windows.displayName')
   requireString(windows.productExecutable, 'policy.windows.productExecutable')
-  assert(windows.productExecutable.toLowerCase().endsWith('.exe'), 'product executable must be an .exe file')
+  assert(windows.productExecutable === `${displayName}.exe`, 'product executable must be the display name plus .exe')
 
   const artifacts = requireRecord(policy.artifacts, 'policy.artifacts')
   for (const key of ['installerTemplate', 'blockmapTemplate']) {
@@ -276,7 +277,9 @@ function validateBuilder(builder, packageName, policyState) {
   }
   assert(/^\s*-\s*x64\s*(?:#.*)?$/mu.test(builder), 'electron-builder.yml must retain the x64 architecture')
   requireYamlScalar(builder, 'artifactName', policyState.artifacts.installerTemplate.replace('{version}', '${version}'))
-  assert(new RegExp(`^\\s*productName:\\s*${escapeRegExp(policyState.windows.productExecutable.replace(/\.exe$/iu, ''))}\\s*$`, 'mu').test(builder), 'productName must match the product executable')
+  requireYamlScalar(builder, 'productName', policyState.windows.displayName)
+  requireYamlScalar(builder, 'shortcutName', policyState.windows.displayName)
+  requireYamlScalar(builder, 'uninstallDisplayName', policyState.windows.displayName)
   for (const resource of [
     'LICENSE',
     'THIRD_PARTY_NOTICES.txt',

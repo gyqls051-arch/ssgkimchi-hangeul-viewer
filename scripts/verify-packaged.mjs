@@ -13,7 +13,8 @@ import { verifyPackagedResources } from './packaged-resources.mjs'
 const root = process.cwd()
 const unpacked = resolve(process.argv[2] ?? join(root, 'release', 'win-unpacked'))
 const resources = join(unpacked, 'resources')
-const exe = join(unpacked, '싹싹김치 한글뷰어.exe')
+const releasePolicy = JSON.parse(readFileSync(join(root, 'release-policy.json'), 'utf8'))
+const exe = join(unpacked, releasePolicy.windows.productExecutable)
 
 // 배포 고지·정책은 저장소 원본과, Electron·Chromium 고지는 이번에 포장한 런타임의 원문과 바이트까지 대조한다.
 const electronPackage = join(root, 'node_modules', 'electron')
@@ -31,9 +32,7 @@ for (const name of readdirSync(resources, { recursive: true, withFileTypes: true
 }
 console.log(`OK   resources 에 ${removedMarkers.join(', ')} 없음`)
 
-const signingRequired = JSON.parse(
-  readFileSync(join(root, 'release-policy.json'), 'utf8'),
-).windows?.signing !== false
+const signingRequired = releasePolicy.windows?.signing !== false
 
 const appUpdate = readFileSync(join(resources, 'app-update.yml'), 'utf8')
 if (signingRequired && !/^publisherName:(?:\s+.+|\s*\r?\n\s+-\s+.+)$/mu.test(appUpdate)) {
