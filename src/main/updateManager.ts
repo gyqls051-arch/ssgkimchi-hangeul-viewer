@@ -144,7 +144,10 @@ export class UpdateManager {
   constructor(private readonly options: UpdateManagerOptions) {
     this.product = options.product ?? (productJson as ProductConfig)
     this.rootDir = options.root ?? join(app.getPath('userData'), 'updates')
-    this.updater = new PublisherUpdater(this.product, this.currentVersion, this.rootDir, options.updaterDeps)
+    this.updater = new PublisherUpdater(this.product, this.currentVersion, this.rootDir, {
+      installDir: dirname(process.execPath),
+      ...options.updaterDeps
+    })
   }
 
   async initialize(): Promise<void> {
@@ -245,13 +248,22 @@ export class UpdateManager {
   /** 설정이 켜져 있을 때만 시작하면서 한 번 확인한다. 꺼져 있으면 아무 요청도 보내지 않는다. */
   async checkAtStart(): Promise<void> {
     if (!this.prefs.autoCheck || (!app.isPackaged && !sampleRelease() && !this.supported)) return
-    // 지난 설치를 끝내지 못한 알림이 떠 있으면 그 안내를 덮지 않는다
-    if (this.snapshot.phase === 'error') return
+    // 지난 설치를 끝내지 못한 안내가 떠 있어도 새 버전 확인은 계속한다. 더 새 버전이 있으면 그것을 알리고(받으면 그 버전으로 바로 간다),
+    // 없거나 확인하지 못하면 "다시 설치하기" 안내를 그대로 둔다.
+    const unfinished = this.snapshot.phase === 'error' && this.snapshot.errorCode === 'install' ? this.snapshot : null
+    if (this.snapshot.phase === 'error' && !unfinished) return
     this.quietCheck = true
     try {
       await this.check()
     } finally {
       this.quietCheck = false
+    }
+    if (unfinished && this.snapshot.phase !== 'available') {
+      this.transition('error', { errorCode: 'install', canReinstall: unfinished.canReinstall })
+    } else if (unfinished && unfinished.canReinstall && this.availableVersion === this.updater.state().installing) {
+      // 새로 찾은 것이 이미 받아 둔 그 버전이면 다시 받지 않고 받아 둔 설치 파일로 다시 설치하게 둔다
+      this.availableVersion = null
+      this.transition('error', { errorCode: 'install', canReinstall: true })
     }
   }
 
@@ -573,7 +585,8 @@ export class UpdateManager {
     this.transition('error', {
       errorCode: code,
       retryAt: this.nextCheckAllowedAt,
-      ...(keepDownload && this.downloaded ? { canReinstall: true } : {})
+      ...(keepDownload && this.downloaded ? { canReinstall: true } : {}),
+      ...(error instanceof UpdateError && error.short ? { shortage: error.short } : {})
     })
   }
 }

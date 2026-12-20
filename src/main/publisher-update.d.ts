@@ -21,7 +21,12 @@ export interface VerifiedRelease {
 }
 export interface UpdaterDeps {
   get?: (url: string, options: { timeoutMs: number; userAgent: string }) => Promise<Readable & { statusCode?: number; headers: Record<string, string | string[] | undefined> }>
-  freeSpace?: (root: string) => number
+  freeSpace?: (folder: string) => number
+  /** 설치 폴더(없으면 실행 파일이 있는 폴더)·임시 폴더·설치된 크기·드라이브 구분 — 저장 공간 검사용 */
+  installDir?: string
+  tempDir?: string
+  installedBytes?: (folder: string) => number
+  volumeOf?: (folder: string) => string
   spawn?: (file: string, args: string[], options: object) => ChildProcess
   now?: () => number
   timeoutMs?: number
@@ -31,6 +36,8 @@ export const FRIENDLY: Record<string, string>
 export class UpdateError extends Error {
   code: string
   detail: string
+  /** 저장 공간이 모자랄 때만: 드라이브 이름과 더 필요한 바이트 */
+  short: { drive: string; bytes: number } | null
   get friendly(): string
 }
 export class PublisherUpdater {
@@ -46,7 +53,12 @@ export class PublisherUpdater {
   pendingSetup(version: string): { setup: string; release: VerifiedRelease } | null
   launchInstaller(setup: string, release: VerifiedRelease, options?: { resume?: boolean; extraArgs?: string[] }): Promise<ChildProcess>
   pruneCache(): void
+  ensureSpace(release: VerifiedRelease, downloaded?: boolean): void
 }
+export const MAX_SIZE: number
+export const SPACE_MARGIN: number
+export function formatBytes(count: number): string
+export function installedSize(folder: string): number
 export function canonical(value: unknown): Buffer
 export function signManifest(body: object, privateKey: import('node:crypto').KeyObject): Buffer
 export function verifyManifest(

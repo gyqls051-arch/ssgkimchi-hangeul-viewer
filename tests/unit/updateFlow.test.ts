@@ -75,7 +75,7 @@ const fakeSpawn = (file: string, args: string[]) => {
   return child as never
 }
 
-const create = () => {
+const create = (deps: Record<string, unknown> = {}) => {
   const events = { prepare: vi.fn(), cancel: vi.fn() }
   const manager = new UpdateManager({
     publish: () => undefined,
@@ -83,7 +83,7 @@ const create = () => {
     cancelInstallPreparation: events.cancel,
     product: config,
     root: join(dir, 'updates'),
-    updaterDeps: { get: fakeGet as never, spawn: fakeSpawn as never, confirmMs: 30, freeSpace: () => 1e12 }
+    updaterDeps: { get: fakeGet as never, spawn: fakeSpawn as never, confirmMs: 30, freeSpace: () => 1e12, ...deps }
   })
   return { manager, events }
 }
@@ -195,5 +195,73 @@ describe('다음에 켰을 때 설치 결과', () => {
     await manager.initialize()
     expect(manager.getSnapshot()).toMatchObject({ phase: 'idle' })
     expect(manager.getSnapshot().updatedTo).toBeUndefined()
+  })
+})
+
+describe('설치가 실패한 채 다시 켰을 때', () => {
+  const failInstallAndRestart = async () => {
+    const first = create()
+    await first.manager.initialize()
+    await first.manager.checkForUpdates()
+    await first.manager.downloadUpdate()
+    await first.manager.installUpdate() // 설치 프로그램이 떴지만 파일을 못 바꾸고 끝났다(완료 표시 없음)
+    const next = create()
+    await next.manager.initialize()
+    return next.manager
+  }
+
+  it('"다시 설치하기" 안내가 보이고, 시작할 때 새 버전 확인이 계속된다', async () => {
+    const manager = await failInstallAndRestart()
+    expect(manager.getSnapshot()).toMatchObject({ phase: 'error', errorCode: 'install', canReinstall: true })
+    const requests: string[] = []
+    const inner = served
+    served = new Proxy(inner, { get: (target, key: string) => (requests.push(key), target[key]) })
+    await manager.checkAtStart()
+    expect(requests).toContain(channel) // 확인을 건너뛰지 않았다
+    // 새 버전은 아직 없다(받아 둔 것과 같은 버전): 안내는 그대로 남는다
+    expect(manager.getSnapshot()).toMatchObject({ phase: 'error', errorCode: 'install', canReinstall: true })
+  })
+
+  it('그동안 더 새 버전이 올라왔으면 알린다', async () => {
+    const manager = await failInstallAndRestart()
+    served[channel] = manifest('0.4.0')
+    served[asset('0.4.0')] = setupBytes
+    await manager.checkAtStart()
+    expect(manager.getSnapshot()).toMatchObject({ phase: 'available', availableVersion: '0.4.0' })
+  })
+
+  it('인터넷이 안 되는 채 켜도 안내는 사라지지 않는다', async () => {
+    const manager = await failInstallAndRestart()
+    served = {}
+    await manager.checkAtStart()
+    expect(manager.getSnapshot()).toMatchObject({ phase: 'error', errorCode: 'install', canReinstall: true })
+    expect(manager.prepareReinstall()).toBe(true)
+  })
+})
+
+describe('저장 공간 검사', () => {
+  it('받기 전에 모자라면 얼마가 더 필요한지 알리고 받지 않는다', async () => {
+    const { manager } = create({ freeSpace: () => 10 * 1024 * 1024, installedBytes: () => 100 * 1024 * 1024 })
+    await manager.initialize()
+    await manager.checkForUpdates()
+    const snapshot = await manager.downloadUpdate()
+    expect(snapshot).toMatchObject({ phase: 'error', errorCode: 'disk' })
+    expect(snapshot.shortage?.bytes).toBeGreaterThan(0)
+    expect(snapshot.shortage?.drive).toMatch(/^[A-Z]:$|./)
+    expect(readdirSync(join(dir, 'updates')).filter((name) => name.startsWith('verified-'))).toEqual([])
+    expect(spawned).toHaveLength(0)
+  })
+
+  it('설치 직전에 모자라면 설치 프로그램을 띄우지 않고 받아 둔 파일은 남긴다', async () => {
+    let tight = false
+    const { manager, events } = create({ freeSpace: () => (tight ? 10 : 1e12) })
+    await manager.initialize()
+    await manager.checkForUpdates()
+    await manager.downloadUpdate()
+    tight = true
+    expect(await manager.installUpdate()).toMatchObject({ phase: 'error', errorCode: 'disk', canReinstall: true })
+    expect(spawned).toHaveLength(0)
+    expect(events.cancel).toHaveBeenCalledTimes(1)
+    expect(mocks.quit).not.toHaveBeenCalled()
   })
 })

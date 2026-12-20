@@ -307,6 +307,7 @@ export default function App() {
   // 선택된 포맷의 뷰어를 코드 스플리팅으로 lazy 로드.
   const Viewer = useMemo(() => (entry ? lazy(entry.load) : null), [entry])
   const newVersion = updateSnapshot?.phase === 'available' && !updateSnapshot.suppressed
+  const unfinishedInstall = updateSnapshot?.phase === 'error' && updateSnapshot.errorCode === 'install'
   const atHome = !doc && !failure && !opening
 
   return (
@@ -325,7 +326,7 @@ export default function App() {
             entry?.id === 'pptx'
           }
         />
-        {updateSnapshot && newVersion && !updateNoticeClosed && (
+        {updateSnapshot && (newVersion || unfinishedInstall) && !updateNoticeClosed && (
           <UpdateNotice
             snapshot={updateSnapshot}
             hidden={dialog === 'update'}
