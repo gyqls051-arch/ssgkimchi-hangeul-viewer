@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const root = join(__dirname, '..', '..')
@@ -98,13 +98,13 @@ describe('Windows 파일 연결 설치 동작', () => {
     expect(nsis.match(/^!macro customInstallmode$/imu)).toHaveLength(1)
   })
 
-  it('예전 모든 사용자용 설치나 /allusers 요청만 옛 제거기를 부르기 전에 안내하고 멈춘다', () => {
+  it('예전 모든 사용자용 설치나 /allusers 요청을 옛 제거기를 부르기 전에 멈춘다', () => {
     expect(nsis).toContain('!define SSGKIMCHI_EXIT_PER_MACHINE 5')
     const from = nsis.indexOf('!macro customInit')
     const init = nsis.slice(from, nsis.indexOf('!macro customInstall\n', from))
     expect(init).toContain('ReadRegStr $0 HKLM "${UNINSTALL_REGISTRY_KEY}" UninstallString')
     expect(init).toContain(
-      '예전에 모든 사용자용으로 설치한 싹싹뷰어가 있어요. 설정 > 앱에서 먼저 제거한 뒤 다시 실행해 주세요. 설정은 그대로 남아요.'
+      '예전에 모든 사용자용으로 설치한 싹싹뷰어가 있어요. 설치 폴더의 파일을 먼저 다른 위치에 복사하고 지원 안내를 확인해 주세요.'
     )
     expect(init).toContain('이 앱은 지금 사용자용으로만 설치할 수 있어요.')
     expect(init).toContain('${If} ${isForAllUsers}')
@@ -140,19 +140,38 @@ describe('Windows 파일 연결 설치 동작', () => {
     expect(init).toContain('!insertmacro setInstallModePerUser')
   })
 
-  it('기본 설치·제거 순서를 쓰고 따로 만든 보호 조각·목록은 없다', () => {
-    expect(builder).not.toContain('afterPack')
-    expect(existsSync(join(root, 'resources', 'ssak-install-guard.nsh'))).toBe(false)
-    expect(existsSync(join(root, 'scripts', 'after-pack.cjs'))).toBe(false)
-    expect(existsSync(join(root, 'scripts', 'installed-files.mjs'))).toBe(false)
-    expect(nsis).not.toContain('ssak-install-guard')
-    expect(nsis).not.toContain('customRemoveFiles')
+  it('등록된 제거기를 실행하기 전에 멈추고 포장 목록을 쓰는 제거기를 구성한다', () => {
+    const guard = readFileSync(join(root, 'resources', 'safe-install-guard.nsh'), 'utf8')
+    expect(builder).toContain('afterSign: scripts/installed-file-manifest.cjs')
+    expect(nsis).toContain('!include "safe-install-guard.nsh"')
+    const customInit = nsis.match(/!macro customInit[\s\S]*?!macroend/)?.[0] ?? ''
+    expect(customInit).not.toContain('SSAK_PREPARE_INSTALL')
+    expect(guard).toMatch(/!macro customCheckAppRunning\s+!insertmacro IS_POWERSHELL_AVAILABLE\s+!insertmacro _CHECK_APP_RUNNING\s+!ifndef BUILD_UNINSTALLER\s+!insertmacro SSAK_PREPARE_INSTALL/)
+    expect(nsis).toContain('!include "legacy-viewer-guard.nsh"')
+    expect(nsis).toContain('!insertmacro SSGKIMCHI_DELETE_LEGACY_IF_OURS "$INSTDIR\\${SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME}"')
+    expect(nsis).toContain('!insertmacro SSGKIMCHI_DELETE_LEGACY_IF_OURS "$INSTDIR\\${SSGKIMCHI_LEGACY_UNINSTALL_FILENAME}"')
+    const legacy = readFileSync(join(root, 'resources', 'legacy-viewer-guard.nsh'), 'utf8')
+    expect(legacy).toMatch(/!macro SSAK_PRE_INSTALL_EXTRA_CHECK[\s\S]*SSGKIMCHI_CHECK_LEGACY_FILE/)
+    expect(legacy).toContain('$R9 == "싹싹뷰어"')
+    expect(legacy).toContain('$R9 == "싹싹김치 한글뷰어"')
+    expect(legacy).toMatch(/SetErrorLevel 87\s+Quit/)
+    expect(guard).toContain('ReadRegStr $0 HKCU "${UNINSTALL_REGISTRY_KEY}" UninstallString')
+    expect(guard).toMatch(/SetErrorLevel 87\s+Quit/)
+    expect(guard).toMatch(/!macro customRemoveFiles\s+!insertmacro SSAK_RUN_FILE_GUARD RemoveOwned/)
+    expect(guard).toContain('-ExecutionPolicy Bypass')
+    expect(guard).toContain('${StdUtils.HashFile} $R8 "SHA2-256" "$EXEPATH"')
+    expect(guard).toContain('${StdUtils.HashFile} $R7 "SHA2-256" "$R9"')
+    expect(guard).toMatch(/\$\{If\} \$R8 != ""\s+\$\{AndIf\} \$R8 == \$R7\s+ClearErrors\s+Delete "\$R9"/)
+    expect(guard).toMatch(/!macro customRemoveFiles[\s\S]*!insertmacro SSAK_DELETE_OWN_UNINSTALLER/)
+    const filesScript = readFileSync(join(root, 'resources', 'safe-installed-files.ps1'), 'utf8')
+    expect(filesScript).toContain('[System.IO.Directory]::Delete($directory, $false)')
+    const manifestScript = readFileSync(join(root, 'scripts', 'installed-file-manifest.cjs'), 'utf8')
+    expect(manifestScript).toContain("files.push({ path: 'uninstallerIcon.ico'")
     expect(nsis).not.toContain('customCheckAppRunning')
-    expect(nsis).not.toContain('installed-files')
     expect(nsis).not.toContain('RMDir /r')
   })
 
-  it('실행 파일 이름이 바뀐 덮어쓰기 설치에서 옛 대상만 안전하게 정리한다', () => {
+  it('앱이 가리키는 예전 바로가기를 확인하고 이름만으로 실행 파일을 지우지 않는다', () => {
     expect(nsis).toContain('!define SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME "싹싹김치 한글뷰어.exe"')
     expect(nsis).toContain('!define SSGKIMCHI_LEGACY_UNINSTALL_FILENAME "Uninstall 싹싹김치 한글뷰어.exe"')
     expect(nsis).toContain('SSGKIMCHI_DELETE_OUR_SHORTCUT "$DESKTOP\\싹싹김치 한글뷰어.lnk"')
@@ -160,8 +179,8 @@ describe('Windows 파일 연결 설치 동작', () => {
     expect(nsis).toContain('ole32::CoCreateInstance')
     expect(nsis).toContain('${If} $R8 == "$INSTDIR\\${APP_EXECUTABLE_FILENAME}"')
     expect(nsis).toContain('${OrIf} $R8 == "$INSTDIR\\${SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME}"')
-    expect(nsis).toContain('Delete "$INSTDIR\\${SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME}"')
-    expect(nsis).toContain('Delete "$INSTDIR\\${SSGKIMCHI_LEGACY_UNINSTALL_FILENAME}"')
+    expect(nsis).not.toContain('Delete "$INSTDIR\\${SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME}"')
+    expect(nsis).not.toContain('Delete "$INSTDIR\\${SSGKIMCHI_LEGACY_UNINSTALL_FILENAME}"')
     expect(nsis).not.toContain('Delete "$DESKTOP\\싹싹김치 한글뷰어.lnk"')
     expect(nsis).not.toContain('Delete "$SMPROGRAMS\\싹싹김치 한글뷰어.lnk"')
   })

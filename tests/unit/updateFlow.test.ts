@@ -54,7 +54,7 @@ let dir = ''
 let installDir = ''
 let served: Record<string, Buffer>
 let spawned: Array<{ file: string; args: string[] }>
-let installerExits = false
+let installerExitCode: number | null = null
 const realExecPath = process.execPath
 
 const fakeGet = async (url: string): Promise<Readable & { statusCode: number; headers: Record<string, string> }> => {
@@ -70,7 +70,7 @@ const fakeSpawn = (file: string, args: string[]) => {
   child.unref = () => undefined
   setImmediate(() => {
     child.emit('spawn')
-    if (installerExits) setImmediate(() => child.emit('exit', 1))
+    if (installerExitCode !== null) setImmediate(() => child.emit('exit', installerExitCode))
   })
   return child as never
 }
@@ -99,7 +99,7 @@ beforeEach(() => {
   mocks.userData = dir
   served = { [channel]: manifest(), [asset('0.3.0')]: setupBytes }
   spawned = []
-  installerExits = false
+  installerExitCode = null
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
   mocks.quit.mockClear()
 })
@@ -154,15 +154,29 @@ describe('서명된 목록으로 앱 안 업데이트', () => {
     await manager.initialize()
     await manager.checkForUpdates()
     await manager.downloadUpdate()
-    installerExits = true
+    installerExitCode = 1
     expect(await manager.installUpdate()).toMatchObject({ phase: 'error', errorCode: 'install', canReinstall: true })
     expect(events.cancel).toHaveBeenCalledTimes(1)
     expect(mocks.quit).not.toHaveBeenCalled()
-    installerExits = false
+    installerExitCode = null
     expect(manager.prepareReinstall()).toBe(true)
     expect(await manager.installUpdate()).toMatchObject({ phase: 'installing' })
     expect(spawned).toHaveLength(2)
     expect(mocks.quit).toHaveBeenCalledTimes(1)
+  })
+
+  it('설치기가 기존 설치 폴더 보호로 멈추면(87) 다시 설치를 권하지 않고 안내한다', async () => {
+    const { manager, events } = create()
+    await manager.initialize()
+    await manager.checkForUpdates()
+    await manager.downloadUpdate()
+    installerExitCode = 87
+    const snapshot = await manager.installUpdate()
+    expect(snapshot).toMatchObject({ phase: 'error', errorCode: 'blocked' })
+    expect(snapshot.canReinstall).toBeUndefined()
+    expect(events.cancel).toHaveBeenCalledTimes(1)
+    expect(mocks.quit).not.toHaveBeenCalled()
+    expect(manager.prepareReinstall()).toBe(false)
   })
 })
 

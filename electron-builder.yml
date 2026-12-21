@@ -20,6 +20,7 @@ directories:
 # 설치 파일에 인증서 서명이 없어 electron-updater 는 쓰지 않는다. 앱 안 업데이트는 게시자 서명 목록(Ed25519)으로 확인하고
 # (src/main/publisher-update.js · update-product.json), 공개키가 비어 있는 동안은 공식 배포 페이지를 안내한다(src/main/updateManager.ts).
 forceCodeSigning: false
+afterSign: scripts/installed-file-manifest.cjs
 
 # 설치파일 최대 압축
 compression: maximum
