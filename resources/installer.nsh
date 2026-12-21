@@ -8,6 +8,8 @@
 !define SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME "싹싹김치 한글뷰어.exe"
 !define SSGKIMCHI_LEGACY_UNINSTALL_FILENAME "Uninstall 싹싹김치 한글뷰어.exe"
 
+!include "legacy-viewer-guard.nsh"
+
 ; 예전에 "모든 사용자"로 설치한 싹싹뷰어(HKLM 제거 정보)가 있으면 설치하지 않고 이 코드로 끝낸다.
 !define SSGKIMCHI_EXIT_PER_MACHINE 5
 
@@ -176,6 +178,8 @@ Var ssakPrevInstallDir
   Pop $3
   Pop $2
 !macroend
+!include "safe-install-guard.nsh"
+
 !macro customInit
   !insertmacro SSAK_BLOCK_UAC_ELEVATED ${SSGKIMCHI_EXIT_PER_MACHINE}
   ; 이전 설치 폴더(HKCU)를 기억해 둔다. 곧 registryAddInstallInfo 가 새 경로로 덮어쓴다.
@@ -189,7 +193,7 @@ Var ssakPrevInstallDir
   ReadRegStr $0 HKLM "${UNINSTALL_REGISTRY_KEY}" UninstallString
   ${If} $0 != ""
     ${IfNot} ${Silent}
-      MessageBox MB_OK|MB_ICONINFORMATION|MB_SETFOREGROUND "예전에 모든 사용자용으로 설치한 싹싹뷰어가 있어요. 설정 > 앱에서 먼저 제거한 뒤 다시 실행해 주세요. 설정은 그대로 남아요." /SD IDOK
+      MessageBox MB_OK|MB_ICONINFORMATION|MB_SETFOREGROUND "예전에 모든 사용자용으로 설치한 싹싹뷰어가 있어요. 설치 폴더의 파일을 먼저 다른 위치에 복사하고 지원 안내를 확인해 주세요." /SD IDOK
     ${EndIf}
     SetErrorLevel ${SSGKIMCHI_EXIT_PER_MACHINE}
     Quit
@@ -223,17 +227,17 @@ Var ssakPrevInstallDir
   !insertmacro SSGKIMCHI_REGISTER_OPEN_WITH "xlsx" "Ssgkimchi.HangeulViewer.xlsx" "Excel 문서"
   !insertmacro SSGKIMCHI_REGISTER_OPEN_WITH "pptx" "Ssgkimchi.HangeulViewer.pptx" "PowerPoint 문서"
 
-  ; 이전 제거 관리자가 놓친 옛 실행 파일·제거 관리자만 정확히 지운다. 설치 폴더는 이 앱 전용이다.
-  Delete "$INSTDIR\${SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME}"
-  Delete "$INSTDIR\${SSGKIMCHI_LEGACY_UNINSTALL_FILENAME}"
-
   !insertmacro SSGKIMCHI_CLEAN_LEGACY_SHORTCUTS
+
+  ; 0.2.5(및 이전)의 옛 실행 파일·옛 제거기는 출처가 확인된 경우에만 새 설치 성공 뒤 분리한다.
+  !insertmacro SSGKIMCHI_DELETE_LEGACY_IF_OURS "$INSTDIR\${SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME}"
+  !insertmacro SSGKIMCHI_DELETE_LEGACY_IF_OURS "$INSTDIR\${SSGKIMCHI_LEGACY_UNINSTALL_FILENAME}"
 
   System::Call 'shell32::SHChangeNotify(i, i, i, i) v (0x08000000, 0, 0, 0)'
 
-  ; 파일 교체가 모두 끝난 뒤, 앱을 다시 켜기(--force-run) 전에 완료 표시를 남긴다. 앱은 이 표시의 버전이 자기 버전과 같을 때만
+  ; 파일 교체와 전환 백업 마무리가 끝난 뒤에만 완료 표시를 남긴다. 앱은 이 표시의 버전이 자기 버전과 같을 때만
   ; "업데이트했어요"로 보고, 아니면 "다시 설치하기"를 보여 준다. 설치가 중간에 멈추면 이 줄까지 오지 못하므로 표시가 없거나 옛 버전이다.
-  Delete "$INSTDIR\install-complete.txt"
+  !insertmacro SSAK_FINISH_TRANSITION
   ClearErrors
   FileOpen $R9 "$INSTDIR\install-complete.txt" w
   ${IfNot} ${Errors}
@@ -243,9 +247,6 @@ Var ssakPrevInstallDir
 !macroend
 
 !macro customUnInstall
-  Delete "$INSTDIR\install-complete.txt"
-  Delete "$INSTDIR\${SSGKIMCHI_LEGACY_EXECUTABLE_FILENAME}"
-  Delete "$INSTDIR\${SSGKIMCHI_LEGACY_UNINSTALL_FILENAME}"
   !insertmacro SSGKIMCHI_UNREGISTER_OPEN_WITH "hwp" "Ssgkimchi.HangeulViewer.hwp"
   !insertmacro SSGKIMCHI_UNREGISTER_OPEN_WITH "hwpx" "Ssgkimchi.HangeulViewer.hwpx"
   !insertmacro SSGKIMCHI_UNREGISTER_OPEN_WITH "pdf" "Ssgkimchi.HangeulViewer.pdf"

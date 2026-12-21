@@ -82,6 +82,8 @@ function classifyError(error: unknown): UpdateErrorCode {
         return 'configuration'
       case 'launch':
         return 'install'
+      case 'install_blocked':
+        return 'blocked'
       case 'expired':
       case 'bad_manifest':
       case 'bad_size':
@@ -526,7 +528,8 @@ export class UpdateManager {
       app.quit()
     } catch (error: unknown) {
       this.options.cancelInstallPreparation()
-      this.fail(error instanceof UpdateError ? classifyError(error) : 'install', error, version, true)
+      const code = error instanceof UpdateError ? classifyError(error) : 'install'
+      this.fail(code, error, version, code !== 'blocked')
     }
     return this.getSnapshot()
   }
