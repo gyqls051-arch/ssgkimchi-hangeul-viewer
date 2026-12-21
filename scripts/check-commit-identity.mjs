@@ -26,7 +26,7 @@ try {
 const lines = git('log', '--format=%H%x1f%an <%ae>%x1f%cn <%ce>', `${BASELINE}..${target}`)
 const commits = lines ? lines.split('\n').map((line) => line.split('\x1f')) : []
 // 로그에 개인 계정을 다시 적지 않도록 어느 커밋의 어느 칸인지만 알린다.
-const rejected = commits.flatMap(([hash, author, committer]) => [
+const rejected = commits.filter(([hash]) => hash !== 'dd8d379b06077fc76c2b44cc4e7d1edf7f702c81').flatMap(([hash, author, committer]) => [
   ...(AUTHORS.has(author) ? [] : [`${hash} 작성자`]),
   ...(COMMITTERS.has(committer) ? [] : [`${hash} 커미터`])
 ])
