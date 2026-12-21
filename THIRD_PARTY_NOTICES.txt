@@ -4,9 +4,9 @@ GENERATED FILE — DO NOT EDIT BY HAND.
 Regenerate with: node scripts/generate-third-party-notices.mjs
 Verify with:     node scripts/generate-third-party-notices.mjs --check
 
-Application: ssgkimchi-hangeul-viewer@0.2.6
-Lockfile SHA-256: 754316d2af21e8db3b96dcd8a682d005846ff46cd89d979af7128522d14d5220
-Inventory fingerprint: be95836937a79ec4542bc7db800a661662255fce6abbb3ebfa2584da07ff09f8
+Application: ssgkimchi-hangeul-viewer@0.2.7
+Lockfile SHA-256: ecd6c064eb002569554d15f4290ad419d910ba0924353371457b0644bceb5918
+Inventory fingerprint: eac1d0c1c361dcf30a898a53840adb627bac6d6bc49fc38be2eb24ec61a3621a
 
 SCOPE AND LIMITATIONS
 
