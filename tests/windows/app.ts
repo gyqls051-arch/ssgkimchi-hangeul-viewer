@@ -93,9 +93,10 @@ export async function hwpPage(win: Page, page: number): Promise<{ glyphs: Glyph[
   return win.evaluate((n) => {
     const svg = document.querySelector(`.hwp-page[data-page="${n}"] svg`)!
     return {
-      glyphs: [...svg.querySelectorAll('text')].map((node) => {
+      // 엔진은 가운뎃점(·)을 글자가 아니라 작은 원으로 그린다.
+      glyphs: [...svg.querySelectorAll('text, circle')].map((node) => {
         const { left, top } = node.getBoundingClientRect()
-        return { text: node.textContent ?? '', x: Math.round(left), y: Math.round(top) }
+        return { text: node.localName === 'circle' ? '·' : (node.textContent ?? ''), x: Math.round(left), y: Math.round(top) }
       }),
       images: svg.querySelectorAll('image').length
     }

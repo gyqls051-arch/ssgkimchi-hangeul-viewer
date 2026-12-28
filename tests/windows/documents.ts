@@ -268,29 +268,40 @@ export async function makeHangul(format: 'hwp' | 'hwpx'): Promise<Buffer> {
   const table = `<hp:tbl id="101" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="1" rowCnt="3" colCnt="3" cellSpacing="0" borderFillIDRef="1" noAdjust="0"><hp:sz width="39000" widthRelTo="ABSOLUTE" height="6000" heightRelTo="ABSOLUTE" protect="0"/>${place(1)}<hp:inMargin left="0" right="0" top="0" bottom="0"/>${TABLE.map((row, r) => `<hp:tr>${row.map((text, c) => cell(text, r, c)).join('')}</hp:tr>`).join('')}</hp:tbl><hp:t/>`
   const [w, h] = [15000, 7500]
   const same = '<hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:scaMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/>'
-  const picture = `<hp:pic id="102" zOrder="1" numberingType="PICTURE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="103" reverse="0"><hp:offset x="0" y="0"/><hp:orgSz width="${w}" height="${h}"/><hp:curSz width="${w}" height="${h}"/><hp:flip horizontal="0" vertical="0"/><hp:rotationInfo angle="0" centerX="${w / 2}" centerY="${h / 2}" rotateimage="1"/><hp:renderingInfo>${same}</hp:renderingInfo><hc:img binaryItemIDRef="image1" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/><hp:imgRect><hc:pt0 x="0" y="0"/><hc:pt1 x="${w}" y="0"/><hc:pt2 x="${w}" y="${h}"/><hc:pt3 x="0" y="${h}"/></hp:imgRect><hp:imgClip left="0" right="${w}" top="0" bottom="${h}"/><hp:inMargin left="0" right="0" top="0" bottom="0"/><hp:imgDim dimwidth="${w}" dimheight="${h}"/><hp:effects/><hp:sz width="${w}" widthRelTo="ABSOLUTE" height="${h}" heightRelTo="ABSOLUTE" protect="0"/>${place(1)}</hp:pic><hp:t/>`
-  zip.file(
-    'Contents/section0.xml',
-    section
-      .replace('첫 문단 자리', PARAGRAPHS[0])
-      .replace('</hs:sec>', `${PARAGRAPHS.slice(1).map((text) => p(t(text))).join('')}${p(table)}${p(picture)}${p(t(SECOND_PAGE), 1)}</hs:sec>`)
-  )
+  const picture = (inline: number): string => `<hp:pic id="102" zOrder="1" numberingType="PICTURE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="103" reverse="0"><hp:offset x="0" y="0"/><hp:orgSz width="${w}" height="${h}"/><hp:curSz width="${w}" height="${h}"/><hp:flip horizontal="0" vertical="0"/><hp:rotationInfo angle="0" centerX="${w / 2}" centerY="${h / 2}" rotateimage="1"/><hp:renderingInfo>${same}</hp:renderingInfo><hc:img binaryItemIDRef="image1" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/><hp:imgRect><hc:pt0 x="0" y="0"/><hc:pt1 x="${w}" y="0"/><hc:pt2 x="${w}" y="${h}"/><hc:pt3 x="0" y="${h}"/></hp:imgRect><hp:imgClip left="0" right="${w}" top="0" bottom="${h}"/><hp:inMargin left="0" right="0" top="0" bottom="0"/><hp:imgDim dimwidth="${w}" dimheight="${h}"/><hp:effects/><hp:sz width="${w}" widthRelTo="ABSOLUTE" height="${h}" heightRelTo="ABSOLUTE" protect="0"/>${place(inline)}</hp:pic><hp:t/>`
   zip.file('BinData/image1.png', twoColorPng())
   zip.file(
     'Contents/content.hpf',
     list.replace('</opf:manifest>', '<opf:item id="image1" href="BinData/image1.png" media-type="image/png" isEmbeded="1"/></opf:manifest>')
   )
-  const hwpx = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
-  const doc = new HwpDocument(hwpx)
-  console.log(`NOTE 만든 HWPX 의 첫 쪽: image ${(doc.renderPageSvg(0).match(/<image/gu) ?? []).length}`)
-  const other = HwpDocument.createEmpty()
-  other.createBlankDocument()
-  console.log('NOTE insertPicture', other.insertPicture(0, 0, 0, '', twoColorPng(), w, h, 200, 100, 'png', '그림'), (other.renderPageSvg(0).match(/<image/gu) ?? []).length)
-  const made = await JSZip.loadAsync(other.exportHwpx())
-  const xml = await made.file('Contents/section0.xml')!.async('string')
-  console.log('NOTE 그림 XML', xml.slice(xml.indexOf('<hp:pic') - 200, xml.indexOf('</hp:pic>') + 20))
-  console.log('NOTE 목록', Object.keys(made.files).join(' '), (await made.file('Contents/content.hpf')!.async('string')).match(/<opf:manifest>.*<\/opf:manifest>/su)?.[0])
-  return format === 'hwpx' ? hwpx : Buffer.from(doc.exportHwp())
+  const line = `<hp:linesegarray><hp:lineseg textpos="0" vertpos="0" vertsize="${h}" textheight="${h}" baseline="${h * 0.85}" spacing="600" horzpos="0" horzsize="42520" flags="393216"/></hp:linesegarray>`
+  // 엔진은 줄 정보(lineseg)가 없는 문단의 글자처럼 취급한 그림을 그리지 않을 수 있다. 어느 모양이 보이는지 적어 둔다.
+  const shapes = {
+    '글자처럼, 줄 정보 없음': p(picture(1)),
+    '글자처럼, 줄 정보 있음': p(picture(1)).replace(/<\/hp:p>$/u, `${line}</hp:p>`),
+    '자리 차지': p(picture(0))
+  }
+  let chosen: Buffer | null = null
+  let last: Buffer | null = null
+  for (const [name, paragraph] of Object.entries(shapes)) {
+    zip.file(
+      'Contents/section0.xml',
+      section
+        .replace('첫 문단 자리', PARAGRAPHS[0])
+        .replace('</hs:sec>', `${PARAGRAPHS.slice(1).map((text) => p(t(text))).join('')}${p(table)}${paragraph}${p(t(SECOND_PAGE), 1)}</hs:sec>`)
+    )
+    const bytes = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
+    const images = (new HwpDocument(bytes).renderPageSvg(0).match(/<image/gu) ?? []).length
+    console.log(`NOTE HWPX 그림(${name}): 엔진이 그린 그림 ${images}개`)
+    if (images === 1) chosen = bytes
+    last = bytes
+  }
+  const doc = new HwpDocument(chosen ?? last!)
+  if (!chosen) {
+    console.log('NOTE 직접 적은 그림이 보이지 않아 엔진의 그림 넣기를 씁니다')
+    doc.insertPicture(0, 0, 0, '', twoColorPng(), w, h, 200, 100, 'png', '그림', 20_000, 50_000)
+  }
+  return format === 'hwpx' ? (chosen ?? Buffer.from(doc.exportHwpx())) : Buffer.from(doc.exportHwp())
 }
 
 /** HWPX 본문에 적힌 문단 글자. 화면 엔진과 따로 XML 만 읽는다. */

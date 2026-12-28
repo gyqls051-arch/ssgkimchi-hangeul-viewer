@@ -120,13 +120,6 @@ for (const name of ['biz_plan.hwp', 'KTX.hwp', 'sample.hwpx']) {
         shown += glyphText(drawn.glyphs)
         images += drawn.images
       }
-      const tags = await win.evaluate(() => {
-        const counts: Record<string, number> = {}
-        document.querySelectorAll('.hwp-page svg *').forEach((node) => (counts[node.localName] = (counts[node.localName] ?? 0) + 1))
-        const sample = [...document.querySelectorAll('.hwp-page svg :not(text):not(g)')].filter((node) => !['rect', 'line'].includes(node.localName))
-        return { counts, sample: sample.slice(0, 5).map((node) => node.outerHTML.slice(0, 200)) }
-      })
-      note(`${name} 그림 요소`, tags)
       const count = (text: string): Map<string, number> => {
         const map = new Map<string, number>()
         for (const letter of text) map.set(letter, (map.get(letter) ?? 0) + 1)
@@ -146,7 +139,7 @@ for (const name of ['biz_plan.hwp', 'KTX.hwp', 'sample.hwpx']) {
       const whole = paragraphs.filter((paragraph) => shown.includes(paragraph)).length
       note(name, { pages, images, 원문글자: source.length, 보인글자: shown.length, 모자란글자: missing, 문단: `${whole}/${paragraphs.length}`, lost: lost.slice(0, 30) })
       note(`${name} 못 찾은 문단`, paragraphs.filter((paragraph) => !shown.includes(paragraph)).slice(0, 8))
-      expect.soft(1 - missing / source.length).toBeGreaterThan(0.99)
+      expect.soft(missing).toBe(0)
     })
   })
 }
