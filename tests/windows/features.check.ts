@@ -646,10 +646,10 @@ test('화면이 멈췄을 때 — 다시 로드와 닫기가 된다', async () =
       new Promise((resolve, reject) => {
         const mine = ++id
         const listen = (event: MessageEvent): void => {
-          const answer = JSON.parse(String(event.data)) as { id: number; result: { result: { value: unknown }; exceptionDetails?: unknown } }
+          const answer = JSON.parse(String(event.data)) as { id: number; result?: { result: { value: unknown }; exceptionDetails?: unknown } }
           if (answer.id !== mine) return
           socket.removeEventListener('message', listen)
-          if (answer.result.exceptionDetails) reject(new Error(JSON.stringify(answer.result.exceptionDetails)))
+          if (!answer.result || answer.result.exceptionDetails) reject(new Error(String(event.data).slice(0, 300)))
           else resolve(answer.result.result.value)
         }
         socket.addEventListener('message', listen)
