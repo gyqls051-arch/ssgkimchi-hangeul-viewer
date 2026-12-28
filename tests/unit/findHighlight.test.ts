@@ -22,7 +22,7 @@ describe('PDF 찾기 일치 범위', () => {
   })
 
   it('조각 경계를 넘는 검색어를 조각별 위치로 바꾼다', () => {
-    // 검색 인덱스(search.ts)와 같이 조각을 공백 하나로 이어 찾는다.
+    // 검색 인덱스(search.ts)와 같은 규칙으로 조각을 이어 찾는다.
     expect(locateMatches(['싹싹', '뷰어'], '싹싹 뷰어')).toEqual([
       { start: { index: 0, offset: 0 }, end: { index: 1, offset: 2 } }
     ])
@@ -31,6 +31,26 @@ describe('PDF 찾기 일치 범위', () => {
     ])
     expect(locateMatches(['foo', 'bar', 'baz'], 'bar baz')).toEqual([
       { start: { index: 1, offset: 0 }, end: { index: 2, offset: 3 } }
+    ])
+  })
+
+  it('글꼴이 바뀌어 나뉜 한글과 숫자를 붙여 쓴 검색어로 찾는다', () => {
+    expect(locateMatches(['계약 제', '3', '조 (목적)'], '제3조')).toEqual([
+      { start: { index: 0, offset: 3 }, end: { index: 2, offset: 1 } }
+    ])
+    expect(locateMatches(['2026', '년'], '2026년')).toEqual([
+      { start: { index: 0, offset: 0 }, end: { index: 1, offset: 1 } }
+    ])
+    expect(locateMatches(['싹싹', ' ', '뷰어'], '싹싹 뷰어')).toEqual([
+      { start: { index: 0, offset: 0 }, end: { index: 2, offset: 2 } }
+    ])
+  })
+
+  it('실제 띄어쓰기와 나뉜 숫자는 붙여 찾지 않는다', () => {
+    expect(locateMatches(['사람이', ' ', '사는'], '이사')).toEqual([])
+    expect(locateMatches(['10', '20'], '1020')).toEqual([])
+    expect(locateMatches(['a+b (1)'], '+B (1)')).toEqual([
+      { start: { index: 0, offset: 1 }, end: { index: 0, offset: 7 } }
     ])
   })
 

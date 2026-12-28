@@ -1,5 +1,6 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { createLogger } from '../../lib/logger'
+import { findMatchSpans, joinPieces } from './findHighlight'
 
 const log = createLogger('pdf')
 
@@ -13,10 +14,12 @@ async function extractPageText(pdf: PDFDocumentProxy, pageNumber: number): Promi
   try {
     const page = await pdf.getPage(pageNumber)
     const content = await page.getTextContent()
-    return content.items
-      .map((it) => ('str' in it ? (it as { str: string }).str : ''))
-      .join(' ')
-      .toLowerCase()
+    // 텍스트 레이어에는 빈 조각이 없으므로 같은 결과가 나오게 여기서도 뺀다.
+    return joinPieces(
+      content.items
+        .map((it) => ('str' in it ? (it as { str: string }).str : ''))
+        .filter((text) => text.length > 0)
+    )
   } catch (err) {
     // 한 페이지의 텍스트 추출 실패가 전체 검색을 막지 않게 한다
     log.debug(`${pageNumber}쪽 텍스트 추출 실패`, err)
@@ -34,8 +37,6 @@ export async function searchPdfText(
   numPages: number,
   query: string
 ): Promise<number[]> {
-  const q = query.toLowerCase()
-
   let texts = cache.get(pdf)
   if (!texts) {
     const acc = new Array<string>(numPages)
@@ -54,7 +55,7 @@ export async function searchPdfText(
 
   const result: number[] = []
   texts.forEach((t, idx) => {
-    if (t.includes(q)) result.push(idx + 1)
+    if (findMatchSpans(t, query).length > 0) result.push(idx + 1)
   })
   return result
 }
