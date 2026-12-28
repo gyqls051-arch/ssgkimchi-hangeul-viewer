@@ -206,7 +206,8 @@ try {
   check(privacy.includes('recent-files.json'), 'PRIVACY.md must disclose recent-files.json')
   check(privacy.includes('window-state.json'), 'PRIVACY.md must disclose window-state.json')
   check(privacy.includes('settings.json'), 'PRIVACY.md must disclose settings.json')
-  check(privacy.includes('update-install-pending.json'), 'PRIVACY.md must disclose update-install-pending.json')
+  // 앱 안 업데이트가 받은 파일과 진행 상태를 두는 곳. 예전 update-install-pending.json 은 더 쓰지 않는다.
+  check(/`updates` 폴더[^\n]*`state\.json`/u.test(privacy), 'PRIVACY.md must disclose the updates folder and its state.json')
   check(privacy.includes('https://github.com/gyqls051-arch/ssgkimchi-hangeul-viewer/issues'), 'PRIVACY.md must use GitHub Issues as the proposed contact')
   check(!/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/.test(privacy), 'PRIVACY.md must not invent an email contact')
 
