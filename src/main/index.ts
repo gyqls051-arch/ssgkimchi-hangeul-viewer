@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, screen } from 'electron'
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { applySecurity, disableSpellCheckDownloads } from './security'
 import { buildMenu, runMenuItem } from './menu'
 import { cancelActiveOpen, openPath, registerIpc, resetRendererCancels } from './ipc'
@@ -88,8 +88,8 @@ process.on('unhandledRejection', (reason) => {
   console.error('[main] unhandledRejection:', reason)
 })
 
-/** argv에서 앱이 다루는 확장자의 실제 경로만 추출한다. 최종 정규파일 검증은 readDoc이 수행한다. */
-function filesFromArgv(argv: string[]): string[] {
+/** argv에서 앱이 다루는 확장자의 실제 경로만 추출한다. 상대 경로는 실행한 쪽의 폴더 기준이다. 최종 정규파일 검증은 readDoc이 수행한다. */
+function filesFromArgv(argv: string[], workingDirectory: string): string[] {
   const out: string[] = []
   for (const argument of argv.slice(1)) {
     if (argument.startsWith('-') || argument === '.') continue
@@ -97,9 +97,9 @@ function filesFromArgv(argv: string[]): string[] {
     // 구형 PPT 는 안내와 기본 프로그램으로 열기를 보여 주려고 받는다.
     if (
       [...ALLOWED_EXT, PREVIEW_OFF_EXT].some((extension) => lower.endsWith(extension)) &&
-      existsSync(argument)
+      existsSync(resolve(workingDirectory, argument))
     ) {
-      out.push(argument)
+      out.push(resolve(workingDirectory, argument))
     }
   }
   return out
@@ -354,13 +354,13 @@ const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
 } else {
-  app.on('second-instance', (_event, argv) => {
+  app.on('second-instance', (_event, argv, workingDirectory) => {
     const win = mainWindow
     if (win) {
       if (win.isMinimized()) win.restore()
       win.focus()
     }
-    const files = filesFromArgv(argv)
+    const files = filesFromArgv(argv, workingDirectory)
     if (files.length > 0) queueOrOpen(files[files.length - 1])
   })
 
@@ -468,7 +468,7 @@ if (!gotLock) {
       registerIpc(() => mainWindow)
       registerUpdateIpc(manager, () => mainWindow)
 
-      const initialFiles = filesFromArgv(process.argv)
+      const initialFiles = filesFromArgv(process.argv, process.cwd())
       if (initialFiles.length > 0) rememberLatestPending(initialFiles[initialFiles.length - 1])
       const autoOpen = isDev ? process.env['SSGKIMCHI_OPEN_ON_START'] : undefined
       if (autoOpen) rememberLatestPending(autoOpen)
