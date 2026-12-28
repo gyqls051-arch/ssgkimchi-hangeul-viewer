@@ -44,6 +44,8 @@ export default function App() {
   const [failure, setFailure] = useState<OpenFailure | null>(null)
   const [opening, setOpening] = useState(false)
   const [notice, setNotice] = useState<(Notice & { id: number }) | null>(null)
+  // 여러 파일을 놓았을 때의 안내. 열기 시작이 안내를 지우므로 문서가 뜰 때 보여 준다.
+  const extraFilesRef = useRef<string | null>(null)
   const [updateSnapshot, setUpdateSnapshot] = useState<UpdateSnapshot | null>(null)
   const [dialog, setDialog] = useState<'update' | 'info' | null>(null)
   const [updateNoticeClosed, setUpdateNoticeClosed] = useState(false)
@@ -66,15 +68,18 @@ export default function App() {
     setFailure(null)
     // 이전 문서 화면에서 띄운 안내(인쇄 비활성 등)는 새 문서 화면에 남기지 않는다.
     setNotice(null)
+    if (extraFilesRef.current) notify('info', extraFilesRef.current)
+    extraFilesRef.current = null
     const resolved = resolveViewer(d.name, new Uint8Array(d.bytes))
     log.info(`열기: ${d.name} → ${resolved.id}`)
     setDoc(d)
     setEntry(resolved)
     setOpenId((n) => n + 1)
-  }, [])
+  }, [notify])
 
   const showFailure = useCallback((next: OpenFailure) => {
     activeOpenRef.current = null
+    extraFilesRef.current = null
     setOpening(false)
     setDoc(null)
     setEntry(null)
@@ -84,8 +89,13 @@ export default function App() {
 
   const cancelOpening = useCallback(() => {
     activeOpenRef.current = null
+    extraFilesRef.current = null
     setOpening(false)
     window.api.cancelPendingOpen(++cancelsRef.current)
+  }, [])
+
+  const noteExtraFiles = useCallback((text: string | null) => {
+    extraFilesRef.current = text
   }, [])
 
   /** 경로 없는 드롭을 새 열기로 등록한다. 돌려준 함수는 이 열기가 아직 유효할 때만 결과를 화면에 반영한다. */
@@ -102,6 +112,7 @@ export default function App() {
       else if ('failure' in result) showFailure(result.failure)
       else {
         activeOpenRef.current = null
+        extraFilesRef.current = null
         setOpening(false)
         notify('error', result.notice)
       }
@@ -120,6 +131,7 @@ export default function App() {
     const offCancelled = window.api.onOpenCancelled((seq) => {
       if (activeOpenRef.current !== `main:${seq}`) return
       activeOpenRef.current = null
+      extraFilesRef.current = null
       setOpening(false)
     })
     const offFailed = window.api.onOpenFailed((next) => {
@@ -341,7 +353,7 @@ export default function App() {
             onDismiss={closeUpdateNotice}
           />
         )}
-        <DropZone onLocalOpen={beginLocalOpen} onNotice={notify}>
+        <DropZone onLocalOpen={beginLocalOpen} onExtraFiles={noteExtraFiles}>
           <main className="stage">
             {atHome && (
               <EmptyState onOpen={handleOpenClick} onInfo={openInfoDialog} onNotice={notify} />
