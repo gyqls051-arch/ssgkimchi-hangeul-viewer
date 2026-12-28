@@ -76,6 +76,8 @@ nsis:
   perMachine: false
   allowToChangeInstallationDirectory: false
   allowElevation: false
+  # 현재 사용자 설치에는 권한을 올리는 도우미(resources/elevate.exe)가 필요 없고, 앱도 부르지 않는다.
+  packElevateHelper: false
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: 싹싹뷰어
