@@ -258,6 +258,14 @@ function createWindow(state: WindowState): void {
 
   win.on('close', (event) => {
     saveBounds(win)
+    if (rendererUnresponsive) {
+      // 멈춘 화면에는 종료 확인을 띄울 수 없고, 화면의 응답을 기다리는 보통 닫기도 끝나지 않을 수 있다.
+      event.preventDefault()
+      setImmediate(() => {
+        if (!win.isDestroyed()) win.destroy()
+      })
+      return
+    }
     if (
       exitConfirmEnabled &&
       !shuttingDown &&
@@ -318,7 +326,10 @@ function createWindow(state: WindowState): void {
           noLink: true
         })
         .then((result) => {
-          if (result.response === 1) return recoverRenderer(win, 'renderer 무응답')
+          if (result.response !== 1 || win.isDestroyed()) return undefined
+          if (!rendererUnresponsive) return recoverRenderer(win, 'renderer 무응답')
+          // 멈춘 화면은 새로 불러오기에도 응답하지 않는다. 프로세스를 끝내면 render-process-gone 이 다시 연다.
+          win.webContents.forcefullyCrashRenderer()
           return undefined
         })
         .catch((error: unknown) => reportAsyncFailure('무응답 대화상자 실패', error))

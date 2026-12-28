@@ -106,6 +106,13 @@ await import('../../src/main/index')
 await settle()
 const win = mocks.windows[0] as FakeWindow
 
+/** 창 닫기 단추. 앱이 막았는지 돌려준다. */
+const pressClose = (): boolean => {
+  const event = { preventDefault: vi.fn() }
+  win.emit('close', event)
+  return event.preventDefault.mock.calls.length > 0
+}
+
 beforeEach(() => {
   win.emit('responsive')
   win.webContents.emit('did-start-loading')
@@ -124,5 +131,31 @@ describe('앱을 켜 둔 채 다시 실행해 연 파일', () => {
     mocks.app.emit('second-instance', {}, ['viewer.exe', '보고서.hwp'], dir)
     expect(mocks.openPath).toHaveBeenCalledTimes(1)
     expect(mocks.openPath).toHaveBeenLastCalledWith(win, join(dir, '보고서.hwp'))
+  })
+})
+
+describe('문서를 처리하느라 멈춘 화면', () => {
+  it('평소에는 닫기 전에 화면에서 확인한다', () => {
+    expect(pressClose()).toBe(true)
+    expect(win.webContents.send).toHaveBeenCalledWith('show-exit-dialog')
+  })
+
+  it('다시 로드를 고르면 응답하지 않는 화면 프로세스를 끝내고 새로 연다', async () => {
+    vi.useFakeTimers()
+    win.emit('unresponsive')
+    vi.advanceTimersByTime(3_000)
+    vi.useRealTimers()
+    await settle()
+    expect(win.webContents.forcefullyCrashRenderer).toHaveBeenCalledTimes(1)
+    win.webContents.emit('render-process-gone', {}, { reason: 'killed', exitCode: 1 })
+    await settle()
+    expect(win.loadURL).toHaveBeenCalledTimes(1)
+  })
+
+  it('확인 창을 띄울 수 없으므로 닫기를 누르면 바로 닫는다', async () => {
+    win.emit('unresponsive')
+    pressClose()
+    await settle()
+    expect(win.destroyed).toBe(true)
   })
 })
