@@ -8,12 +8,23 @@ import {
 } from 'react'
 import type { ViewerProps } from '../types'
 import { createLogger } from '../../lib/logger'
-import { DocActionsContext, DocError, DocLoading, parseProblem, technicalDetail } from '../../shell/DocStatus'
+import { DocActionsContext, DocError, DocLoading, parseProblem, technicalDetail, type DocProblem } from '../../shell/DocStatus'
 import DocBar from '../../shell/DocBar'
 import Icon from '../../shell/Icon'
 import './xlsx.css'
 
 const log = createLogger('xlsx')
+
+/** 시간 초과는 파일 손상과 원인이 다르므로 따로 안내한다. */
+function timeoutProblem(detail: string): DocProblem {
+  return {
+    title: 'Excel 문서를 여는 시간이 너무 오래 걸렸습니다',
+    cause: '시트나 셀이 많은 큰 문서일 수 있습니다. 앱이 멈추지 않도록 작업을 중단했습니다.',
+    fix: '다시 시도하거나, 필요한 시트만 따로 저장한 파일을 열어 보세요.',
+    detail
+  }
+}
+
 const ROW_WINDOW = 100
 const COLUMN_WINDOW = 32
 const PARSE_TIMEOUT_MS = 15_000
@@ -44,7 +55,7 @@ interface SheetView {
 }
 
 type WorkerResponse =
-  | { type: 'ready'; generation: number; sheetNames: string[] }
+  | { type: 'ready'; generation: number; sheetNames: string[]; hiddenSheets: number }
   | ({ type: 'sheet'; generation: number; requestId: number } & SheetView)
   | { type: 'error'; generation: number; requestId?: number; message: string }
 
@@ -56,10 +67,12 @@ export default function XlsxViewer({ doc }: ViewerProps) {
   const timeoutRef = useRef<number | undefined>(undefined)
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
   const [sheetNames, setSheetNames] = useState<string[]>([])
+  const [hiddenSheets, setHiddenSheets] = useState(0)
   const [active, setActive] = useState(0)
   const [sheet, setSheet] = useState<SheetView | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [timedOut, setTimedOut] = useState(false)
   // 워커가 보낸 원문. 안내 문구에 섞지 않고 접힌 기술 정보에만 보인다.
   const [errorDetail, setErrorDetail] = useState('')
 
@@ -81,6 +94,7 @@ export default function XlsxViewer({ doc }: ViewerProps) {
       clearWorkerTimeout()
       setLoading(true)
       setError(null)
+      setTimedOut(false)
       setErrorDetail('')
       worker.postMessage({
         type: 'sheet',
@@ -94,6 +108,7 @@ export default function XlsxViewer({ doc }: ViewerProps) {
         if (generation !== generationRef.current || requestId !== requestRef.current) return
         worker.terminate()
         if (workerRef.current === worker) workerRef.current = null
+        setTimedOut(true)
         setError('Excel 시트 표시 시간이 안전 한도를 초과해 작업을 멈췄습니다.')
         setLoading(false)
       }, SHEET_TIMEOUT_MS)
@@ -105,9 +120,11 @@ export default function XlsxViewer({ doc }: ViewerProps) {
     const generation = ++generationRef.current
     requestRef.current = 0
     setSheetNames([])
+    setHiddenSheets(0)
     setSheet(null)
     setActive(0)
     setError(null)
+    setTimedOut(false)
     setErrorDetail('')
     setLoading(true)
 
@@ -123,6 +140,7 @@ export default function XlsxViewer({ doc }: ViewerProps) {
       if (message.type === 'ready') {
         clearWorkerTimeout()
         setSheetNames(message.sheetNames)
+        setHiddenSheets(message.hiddenSheets)
         if (message.sheetNames.length === 0) {
           setError('표시할 시트가 없습니다.')
           setLoading(false)
@@ -162,6 +180,7 @@ export default function XlsxViewer({ doc }: ViewerProps) {
       if (generation !== generationRef.current) return
       worker.terminate()
       if (workerRef.current === worker) workerRef.current = null
+      setTimedOut(true)
       setError('Excel 문서 분석 시간이 안전 한도를 초과했습니다.')
       setLoading(false)
     }, PARSE_TIMEOUT_MS)
@@ -261,6 +280,8 @@ export default function XlsxViewer({ doc }: ViewerProps) {
                 {sheet.totalColumns.toLocaleString()}
                 {loading ? ' (불러오는 중)' : ''}
               </span>
+              <span>값만 표시합니다. 병합과 열 너비는 원본과 다를 수 있습니다.</span>
+              {hiddenSheets > 0 && <span>숨긴 시트 {hiddenSheets}개는 표시하지 않았습니다.</span>}
               {sheet.truncatedCells > 0 && (
                 <span>긴 셀 {sheet.truncatedCells}개는 4,096자로 제한했습니다.</span>
               )}
@@ -306,7 +327,10 @@ export default function XlsxViewer({ doc }: ViewerProps) {
         tabIndex={0}
       >
         {error && !sheet && (
-          <DocError className="xlsx-status--error" problem={parseProblem('Excel', errorDetail || error)} />
+          <DocError
+            className="xlsx-status--error"
+            problem={timedOut ? timeoutProblem(error) : parseProblem('Excel', errorDetail || error)}
+          />
         )}
         {loading && !sheet && !error && (
           <DocLoading text="Excel 문서를 분석하는 중…" />
