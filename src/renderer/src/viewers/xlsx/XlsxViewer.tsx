@@ -280,7 +280,6 @@ export default function XlsxViewer({ doc }: ViewerProps) {
                 {sheet.totalColumns.toLocaleString()}
                 {loading ? ' (불러오는 중)' : ''}
               </span>
-              <span>값만 표시합니다. 병합과 열 너비는 원본과 다를 수 있습니다.</span>
               {hiddenSheets > 0 && <span>숨긴 시트 {hiddenSheets}개는 표시하지 않았습니다.</span>}
               {sheet.truncatedCells > 0 && (
                 <span>긴 셀 {sheet.truncatedCells}개는 4,096자로 제한했습니다.</span>

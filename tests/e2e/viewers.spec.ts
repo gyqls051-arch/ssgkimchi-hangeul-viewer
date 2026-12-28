@@ -56,6 +56,8 @@ test.describe('포맷별 렌더링 (prod app:// 경로)', () => {
       const win = await app.firstWindow()
       await win.waitForSelector('.xlsx-host table')
       expect(await win.locator('.xlsx-host table tr').count()).toBeGreaterThan(0)
+      // 숨긴 시트도 줄인 셀도 없으면 상태 줄에는 표시 범위만 있다
+      await expect(win.locator('.xlsx-windowbar__status span')).toHaveText([/^행 1–/])
     } finally {
       await app.close()
     }
