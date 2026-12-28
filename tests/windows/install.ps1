@@ -56,6 +56,9 @@ function Installed-Exe {
   return $program
 }
 
+# 뒤의 확인 단계가 쓸 실행 파일. 이 단계가 중간에 실패해도 남도록 먼저 적는다.
+"CHECK_EXE=$env:LOCALAPPDATA\Programs\ssgkimchi-hangeul-viewer\싹싹뷰어.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
 function App-Processes([string]$exe) { Get-Process | Where-Object { $_.Path -eq $exe } }
 
 function Start-And-Close([string]$exe, [string]$what) {
@@ -125,12 +128,17 @@ if ($Previous) {
     if ((Get-FileHash $asar).Hash -ne $new) { Fail "install $way kept the old app" }
     Start-And-Close $exe "start, installed $way"
     Uninstall $exe
+    # 배포된 설치 파일은 옛 도우미(resources\elevate.exe)가 남은 폴더에 설치하지 못한다.
+    $folder = Split-Path $exe
+    if (Test-Path -LiteralPath $folder) {
+      Get-ChildItem -LiteralPath $folder -Recurse -File | ForEach-Object { Write-Host "NOTE left by uninstall: $($_.FullName.Substring($folder.Length))" }
+      Remove-Item -LiteralPath $folder -Recurse -Force
+    }
   }
 }
 
 Run-Silent $setup @('/S') 'install'
 $exe = Installed-Exe
-"CHECK_EXE=$exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 Start-And-Close $exe 'first start'
 Start-And-Close $exe 'second start'
 $kept = Join-Path (Split-Path $exe) '내 메모.txt'
