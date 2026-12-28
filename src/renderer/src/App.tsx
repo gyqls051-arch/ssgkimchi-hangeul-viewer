@@ -45,7 +45,8 @@ export default function App() {
   const [opening, setOpening] = useState(false)
   const [notice, setNotice] = useState<(Notice & { id: number }) | null>(null)
   // 여러 파일을 놓았을 때의 안내. 열기 시작이 안내를 지우므로 문서가 뜰 때 보여 준다.
-  const extraFilesRef = useRef<string | null>(null)
+  // 놓은 뒤 처음 시작한 열기의 번호를 달아 두어, 그 사이에 연 다른 문서에는 보이지 않게 한다.
+  const extraFilesRef = useRef<{ text: string; ticket: OpenTicket | null } | null>(null)
   const [updateSnapshot, setUpdateSnapshot] = useState<UpdateSnapshot | null>(null)
   const [dialog, setDialog] = useState<'update' | 'info' | null>(null)
   const [updateNoticeClosed, setUpdateNoticeClosed] = useState(false)
@@ -62,14 +63,26 @@ export default function App() {
     setNotice((previous) => ({ id: (previous?.id ?? 0) + 1, kind, text }))
   }, [])
 
+  /** 새 열기를 유효한 열기로 삼는다. */
+  const startOpen = useCallback((ticket: OpenTicket) => {
+    activeOpenRef.current = ticket
+    if (extraFilesRef.current) extraFilesRef.current.ticket ??= ticket
+    setOpening(true)
+    setNotice(null)
+  }, [])
+
   const openDoc = useCallback((d: DocInput) => {
+    const extra = extraFilesRef.current
+    const isDropped = extra !== null && extra.ticket === activeOpenRef.current
     activeOpenRef.current = null
     setOpening(false)
     setFailure(null)
     // 이전 문서 화면에서 띄운 안내(인쇄 비활성 등)는 새 문서 화면에 남기지 않는다.
     setNotice(null)
-    if (extraFilesRef.current) notify('info', extraFilesRef.current)
-    extraFilesRef.current = null
+    if (isDropped) {
+      notify('info', extra.text)
+      extraFilesRef.current = null
+    }
     const resolved = resolveViewer(d.name, new Uint8Array(d.bytes))
     log.info(`열기: ${d.name} → ${resolved.id}`)
     setDoc(d)
@@ -95,15 +108,13 @@ export default function App() {
   }, [])
 
   const noteExtraFiles = useCallback((text: string | null) => {
-    extraFilesRef.current = text
+    extraFilesRef.current = text ? { text, ticket: null } : null
   }, [])
 
   /** 경로 없는 드롭을 새 열기로 등록한다. 돌려준 함수는 이 열기가 아직 유효할 때만 결과를 화면에 반영한다. */
   const beginLocalOpen = useCallback(() => {
     const ticket: OpenTicket = `local:${++localOpenRef.current}`
-    activeOpenRef.current = ticket
-    setOpening(true)
-    setNotice(null)
+    startOpen(ticket)
     // pathless File 읽기가 새 사용자 의도이므로, 이전 main descriptor read를 즉시 무효화한다.
     window.api.cancelPendingOpen(++cancelsRef.current)
     return (result: LocalOpenResult) => {
@@ -117,16 +128,14 @@ export default function App() {
         notify('error', result.notice)
       }
     }
-  }, [openDoc, showFailure, notify])
+  }, [startOpen, openDoc, showFailure, notify])
 
   // 다이얼로그·메뉴·파일연결로 열린 파일은 모두 이 단일 채널로 들어온다.
   useEffect(() => {
     const offIntent = window.api.onOpenIntent((seq, cancels) => {
       // 취소·닫기·새 드롭보다 먼저 시작된 열기의 늦은 알림이 최신 선택을 밀어내지 않게 한다.
       if (cancels !== cancelsRef.current) return
-      activeOpenRef.current = `main:${seq}`
-      setOpening(true)
-      setNotice(null)
+      startOpen(`main:${seq}`)
     })
     const offCancelled = window.api.onOpenCancelled((seq) => {
       if (activeOpenRef.current !== `main:${seq}`) return
@@ -149,7 +158,7 @@ export default function App() {
       offFailed()
       offFile()
     }
-  }, [openDoc, showFailure])
+  }, [startOpen, openDoc, showFailure])
 
   // push listener를 먼저 붙인 뒤 snapshot을 조회하고 revision으로 경합을 제거한다.
   useEffect(() => {

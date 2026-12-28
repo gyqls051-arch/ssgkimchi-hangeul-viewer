@@ -163,6 +163,26 @@ test('읽는 중에는 이전 화면 위에 열기 취소가 보이고, 취소·
   }
 })
 
+test('여러 파일을 놓고 뜨기 전에 다른 문서를 열면 그 문서에는 안내가 보이지 않는다', async () => {
+  const app = await launchBlank()
+  try {
+    const win = await app.firstWindow()
+    await win.waitForSelector('.empty')
+    // 놓은 파일의 읽기를 끝내지 않아 다른 문서가 먼저 뜨게 한다
+    await win.evaluate(() => {
+      File.prototype.arrayBuffer = () => new Promise(() => undefined)
+    })
+    await win.evaluate(dispatchDrag, { type: 'drop' as const, names: ['a.pdf', 'b.pdf'], b64: samplePdfB64() })
+    await win.locator('.stage__opening').waitFor()
+
+    await dropRealPath(app, fixture('sample.docx'))
+    await expect(win.locator('.toolbar__filename')).toHaveText('sample.docx')
+    await expect(win.locator('.dropzone__diag')).toHaveCount(0)
+  } finally {
+    await app.close()
+  }
+})
+
 test('main 열기를 시작하자마자 취소해도 읽는 중 화면에 멈추지 않는다', async () => {
   const app = await launchBlank()
   try {
