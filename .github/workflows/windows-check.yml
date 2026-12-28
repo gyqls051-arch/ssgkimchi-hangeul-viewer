@@ -85,16 +85,15 @@ jobs:
       - run: npm install --global npm@11.17.0
       - run: npm ci
       - name: Download the published installer
-        if: matrix.version == 'published'
         shell: bash
         run: |
-          mkdir -p release
+          mkdir -p release-published
           base=https://github.com/gyqls051-arch/ssgkimchi-hangeul-viewer/releases/latest/download
-          curl -fsSL --retry 3 -o release/check-setup.exe "$base/ssgkimchi-hangeul-viewer-setup.exe"
-          curl -fsSL --retry 3 -o release/SHA256SUMS "$base/SHA256SUMS"
-          sum="$(sha256sum release/check-setup.exe | cut -d' ' -f1)"
+          curl -fsSL --retry 3 -o release-published/check-setup.exe "$base/ssgkimchi-hangeul-viewer-setup.exe"
+          curl -fsSL --retry 3 -o release-published/SHA256SUMS "$base/SHA256SUMS"
+          sum="$(sha256sum release-published/check-setup.exe | cut -d' ' -f1)"
           echo "$sum"
-          grep "$sum" release/SHA256SUMS
+          grep "$sum" release-published/SHA256SUMS
       - name: Build the installer
         if: matrix.version == 'fixed'
         shell: pwsh
@@ -108,7 +107,9 @@ jobs:
       - name: Install, start, close, reinstall, uninstall
         if: ${{ !cancelled() }}
         shell: pwsh
-        run: ./tests/windows/install.ps1 -Installer release/check-setup.exe
+        run: |
+          if ($env:CHECK_VERSION -eq 'published') { ./tests/windows/install.ps1 -Installer release-published/check-setup.exe }
+          else { ./tests/windows/install.ps1 -Installer release/check-setup.exe -Previous release-published/check-setup.exe }
       - name: Features in the installed app
         if: ${{ !cancelled() }}
         run: npx playwright test --config tests/windows/playwright.config.ts

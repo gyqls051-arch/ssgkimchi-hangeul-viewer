@@ -1,7 +1,7 @@
 <#
 설치 파일을 조용히 설치하고 앱을 켜고 끄고, 덮어 설치하고, 지우고, 다시 설치한다. 마지막에는 설치된 상태로 둔다.
 #>
-param([Parameter(Mandatory)][string]$Installer)
+param([Parameter(Mandatory)][string]$Installer, [string]$Previous)
 $ErrorActionPreference = 'Stop'
 $setup = (Resolve-Path -LiteralPath $Installer).Path
 $uninstallRoot = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
@@ -102,6 +102,32 @@ function Start-And-Close([string]$exe, [string]$what) {
   Write-Host "OK   $what closed, no process left"
 }
 
+function Uninstall([string]$exe) {
+  $uninstaller = (Get-ChildItem (Split-Path $exe) -Filter 'Uninstall*.exe' | Select-Object -First 1).FullName
+  Run-Silent $uninstaller @('/S') 'uninstall'
+  for ($try = 0; $try -lt 120 -and ((Entry) -or (Test-Path -LiteralPath $exe)); $try += 1) { Start-Sleep -Milliseconds 500 }
+  if (Entry) { Fail 'uninstall entry left' }
+  if (Test-Path -LiteralPath $exe) { Fail 'program file left' }
+}
+
+if ($Previous) {
+  # 배포된 판에서 올라오는 두 길: 그대로 덮어 설치, 지운 뒤 새로 설치
+  $old = (Resolve-Path -LiteralPath $Previous).Path
+  $new = (Get-FileHash (Join-Path (Split-Path $setup) 'win-unpacked/resources/app.asar')).Hash
+  foreach ($way in 'over the published version', 'after uninstalling the published version') {
+    Run-Silent $old @('/S') 'published install'
+    $exe = Installed-Exe
+    $asar = Join-Path (Split-Path $exe) 'resources/app.asar'
+    if ((Get-FileHash $asar).Hash -eq $new) { Fail 'published and fixed app are the same' }
+    if ($way -like 'after*') { Uninstall $exe }
+    Run-Silent $setup @('/S') "install $way"
+    $exe = Installed-Exe
+    if ((Get-FileHash $asar).Hash -ne $new) { Fail "install $way kept the old app" }
+    Start-And-Close $exe "start, installed $way"
+    Uninstall $exe
+  }
+}
+
 Run-Silent $setup @('/S') 'install'
 $exe = Installed-Exe
 "CHECK_EXE=$exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
@@ -123,11 +149,7 @@ $links = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath
 $links | ForEach-Object { if (-not (Test-Path -LiteralPath $_)) { Fail "shortcut missing: $_" } }
 Write-Host 'OK   desktop and start menu shortcuts'
 
-$uninstaller = (Get-ChildItem (Split-Path $exe) -Filter 'Uninstall*.exe' | Select-Object -First 1).FullName
-Run-Silent $uninstaller @('/S') 'uninstall'
-for ($try = 0; $try -lt 120 -and ((Entry) -or (Test-Path -LiteralPath $exe)); $try += 1) { Start-Sleep -Milliseconds 500 }
-if (Entry) { Fail 'uninstall entry left' }
-if (Test-Path -LiteralPath $exe) { Fail 'program file left' }
+Uninstall $exe
 $links | ForEach-Object { if (Test-Path -LiteralPath $_) { Fail "shortcut left: $_" } }
 if (Test-Path 'HKCU:\Software\Classes\Ssgkimchi.HangeulViewer.hwp') { Fail 'registration left' }
 if ((Get-Content -LiteralPath $kept -Raw).Trim() -ne '그대로') { Fail 'own file in the install folder was lost' }
