@@ -2,7 +2,7 @@
   "$schema": "https://cyclonedx.org/schema/bom-1.6.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:eac1d0c1-c361-5cf3-8a89-8a53840adb62",
+  "serialNumber": "urn:uuid:a73fc731-0119-593b-9f3c-1fb919473a03",
   "version": 1,
   "metadata": {
     "tools": {
@@ -40,7 +40,7 @@
       },
       {
         "name": "ssgkimchi:inventory:fingerprint",
-        "value": "eac1d0c1c361dcf30a898a53840adb627bac6d6bc49fc38be2eb24ec61a3621a"
+        "value": "a73fc7310119f93b9f3c1fb919473a0395b7059de7d55d5ef3b6aa06479fdbe0"
       },
       {
         "name": "ssgkimchi:inventory:lockfile",
@@ -214,6 +214,51 @@
     },
     {
       "type": "file",
+      "bom-ref": "asset:pdfjs:jbig2-decoder",
+      "name": "PDF.js JBIG2 and CCITT fax image decoder (PDFium)",
+      "version": "6.3.289",
+      "licenses": [
+        {
+          "license": {
+            "name": "PDFium license (BSD-3-Clause and Apache-2.0); PDF.js build under Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:hash:scope",
+          "value": "jbig2.wasm and jbig2_nowasm_fallback.js"
+        },
+        {
+          "name": "ssgkimchi:inventory:owner-package-path",
+          "value": "node_modules/pdfjs-dist"
+        },
+        {
+          "name": "ssgkimchi:notices:build-license-path",
+          "value": "node_modules/pdfjs-dist/wasm/LICENSE_PDFJS_JBIG2"
+        },
+        {
+          "name": "ssgkimchi:notices:build-license-sha256",
+          "value": "aad3cce09842e00e9e11ad5e8fef8cc02fbc3a3768fe2f007443b9cee37aaee5"
+        },
+        {
+          "name": "ssgkimchi:notices:path",
+          "value": "node_modules/pdfjs-dist/wasm/LICENSE_JBIG2"
+        },
+        {
+          "name": "ssgkimchi:notices:sha256",
+          "value": "9e66b7f1b934a28b37f3bc4dac97915de1674271e79a0a88182a18ed9731b4d1"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3C21D980DEBE030A837717EA9827165123349EC414108C9F0475FEC0A9523982"
+        }
+      ]
+    },
+    {
+      "type": "file",
       "bom-ref": "asset:pdfjs:liberation-sans-fonts",
       "name": "PDF.js Liberation Sans standard fonts",
       "version": "1.07.4",
@@ -253,6 +298,51 @@
         {
           "alg": "SHA-256",
           "content": "549AAC20EF65FA5398259370DCFE63F0DD93CD0A4BA7465E8B64FD57032B8E6B"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:pdfjs:openjpeg-decoder",
+      "name": "PDF.js JPEG 2000 image decoder (OpenJPEG)",
+      "version": "6.3.289",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-2-Clause (OpenJPEG and PDF.js build)"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "ssgkimchi:hash:scope",
+          "value": "openjpeg.wasm and openjpeg_nowasm_fallback.js"
+        },
+        {
+          "name": "ssgkimchi:inventory:owner-package-path",
+          "value": "node_modules/pdfjs-dist"
+        },
+        {
+          "name": "ssgkimchi:notices:build-license-path",
+          "value": "node_modules/pdfjs-dist/wasm/LICENSE_PDFJS_OPENJPEG"
+        },
+        {
+          "name": "ssgkimchi:notices:build-license-sha256",
+          "value": "717fc62da03292dbb4dd0c8280bd4ce7bb8550dcf31d772bc93455fb50313425"
+        },
+        {
+          "name": "ssgkimchi:notices:path",
+          "value": "node_modules/pdfjs-dist/wasm/LICENSE_OPENJPEG"
+        },
+        {
+          "name": "ssgkimchi:notices:sha256",
+          "value": "a6af136f3e15038a666b61f376612a07d9a4e48cb7c01adbf3e33b3f14ab49b6"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8B23FB5392F1434011B9E2D746B87625AB37C85D47F28CCA330DE9C26B0E9842"
         }
       ]
     },
@@ -6275,7 +6365,15 @@
       "dependsOn": []
     },
     {
+      "ref": "asset:pdfjs:jbig2-decoder",
+      "dependsOn": []
+    },
+    {
       "ref": "asset:pdfjs:liberation-sans-fonts",
+      "dependsOn": []
+    },
+    {
+      "ref": "asset:pdfjs:openjpeg-decoder",
       "dependsOn": []
     },
     {
@@ -6602,7 +6700,9 @@
       "dependsOn": [
         "asset:pdfjs:adobe-cmaps",
         "asset:pdfjs:foxit-standard-fonts",
+        "asset:pdfjs:jbig2-decoder",
         "asset:pdfjs:liberation-sans-fonts",
+        "asset:pdfjs:openjpeg-decoder",
         "npm:@napi-rs/canvas@1.0.0:node_modules/@napi-rs/canvas"
       ]
     },

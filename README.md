@@ -27,7 +27,7 @@
 | 포맷 | 확장자 | 렌더 엔진 | 라이선스/검토 상태 |
 |------|--------|-----------|--------------------|
 | 한글 | `.hwp` `.hwpx` | [rhwp](https://github.com/edwardkim/rhwp) (Rust+WASM) | MIT; WASM에 들어간 Rust 크레이트 목록·라이선스 전문 수록 |
-| PDF | `.pdf` | PDF.js | Apache-2.0; Foxit/Liberation 글꼴 조건 별도 |
+| PDF | `.pdf` | PDF.js | Apache-2.0; Foxit/Liberation 글꼴과 PDFium·OpenJPEG 그림 디코더 조건 별도 |
 | Word | `.docx` | docx-preview | Apache-2.0 |
 | Excel | `.xlsx` | SheetJS | Apache-2.0 |
 | PowerPoint | `.pptx` | [@silurus/ooxml](https://github.com/yukiyokotani/office-open-xml-viewer) (Rust+WASM, Canvas) | MIT; WASM Rust 크레이트 목록·전문 및 LibreOffice 도형 프리셋(MPL-2.0) 고지 수록 |
@@ -47,7 +47,7 @@
 ## 보안 설계
 
 - Electron `sandbox`, `contextIsolation`, `nodeIntegration: false`와 제한적인 Content Security Policy
-- 프로덕션 렌더러를 커스텀 `app://` 표준 보안 프로토콜로 제공하여 번들된 워커·CMap·글꼴을 로드
+- 프로덕션 렌더러를 커스텀 `app://` 표준 보안 프로토콜로 제공하여 번들된 워커·CMap·글꼴·그림 디코더를 로드
 - 렌더러에는 최근 파일의 절대 경로를 노출하지 않고, 메인 프로세스에서 확장자·크기·정규 파일 여부를 검증
 - HWP SVG와 DOCX 렌더 결과를 DOMPurify로 정화. XLSX는 HTML을 만들지 않고 셀 값을 글자로만 표시
 - DOCX는 Shadow DOM 안에 그리고, 스타일에서 외부 주소·`@import`·화면 고정 배치를 제거해 문서의 모양이 앱 화면으로 새지 않게 함

@@ -143,6 +143,9 @@ function checkSbom(sbom, inventory) {
   check(Boolean(rhwpWasm), 'SBOM must include the @rhwp/core WASM component')
   check(Boolean(silurusWasm), 'SBOM must include the @silurus/ooxml PPTX WASM component')
   check(Boolean(silurusPresets), 'SBOM must include the @silurus/ooxml MPL-2.0 preset definitions component')
+  for (const ref of ['asset:pdfjs:jbig2-decoder', 'asset:pdfjs:openjpeg-decoder']) {
+    check(components.some((component) => component['bom-ref'] === ref), `SBOM must include the PDF.js image decoder: ${ref}`)
+  }
 
   const dependencyRefs = new Set()
   for (const dependency of dependencies) {

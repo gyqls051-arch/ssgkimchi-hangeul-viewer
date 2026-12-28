@@ -53,6 +53,8 @@ const ASSET_REFS = Object.freeze({
   foxitFonts: 'asset:pdfjs:foxit-standard-fonts',
   liberationFonts: 'asset:pdfjs:liberation-sans-fonts',
   cmaps: 'asset:pdfjs:adobe-cmaps',
+  jbig2Decoder: 'asset:pdfjs:jbig2-decoder',
+  openjpegDecoder: 'asset:pdfjs:openjpeg-decoder',
   uiFont: 'asset:app:pretendard-variable',
   rhwpWasm: 'asset:rhwp:rhwp-bg-wasm',
   silurusWasm: 'asset:silurus:pptx-parser-bg-wasm',
@@ -496,6 +498,31 @@ function deterministicUuid(hexDigest) {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
+/** scripts/copy-pdfjs-assets.mjs 가 앱에 넣는 PDF.js 그림 디코더 하나(wasm, 대신 쓰는 JS)와 라이선스 원문 두 개 */
+function loadPdfjsDecoder({ key, id, name, licenseName, version }) {
+  const directory = `${PDFJS_PACKAGE_PATH}/wasm`
+  const [license, buildLicense] = [`LICENSE_${id.toUpperCase()}`, `LICENSE_PDFJS_${id.toUpperCase()}`].map((file) => {
+    const path = `${directory}/${file}`
+    const text = readRequiredText(path)
+    return { path, text, sha256: sha256(Buffer.from(text, 'utf8')) }
+  })
+  return {
+    key,
+    bomRef: ASSET_REFS[key],
+    type: 'file',
+    name,
+    version,
+    ownerPath: PDFJS_PACKAGE_PATH,
+    hash: hashFiles([`${directory}/${id}.wasm`, `${directory}/${id}_nowasm_fallback.js`]),
+    hashScope: `${id}.wasm and ${id}_nowasm_fallback.js`,
+    licenseName,
+    licensePath: license.path,
+    licenseSha256: license.sha256,
+    licenseText: license.text,
+    buildLicense
+  }
+}
+
 function loadAssets(pdfjsVersion, rhwpVersion, silurusVersion, electronVersion) {
   const foxitLicensePath = `${PDFJS_PACKAGE_PATH}/standard_fonts/LICENSE_FOXIT`
   const liberationLicensePath = `${PDFJS_PACKAGE_PATH}/standard_fonts/LICENSE_LIBERATION`
@@ -590,6 +617,20 @@ function loadAssets(pdfjsVersion, rhwpVersion, silurusVersion, electronVersion) 
       licenseSha256: sha256(Buffer.from(cmapLicense, 'utf8')),
       licenseText: cmapLicense
     },
+    loadPdfjsDecoder({
+      key: 'jbig2Decoder',
+      id: 'jbig2',
+      name: 'PDF.js JBIG2 and CCITT fax image decoder (PDFium)',
+      licenseName: 'PDFium license (BSD-3-Clause and Apache-2.0); PDF.js build under Apache-2.0',
+      version: pdfjsVersion
+    }),
+    loadPdfjsDecoder({
+      key: 'openjpegDecoder',
+      id: 'openjpeg',
+      name: 'PDF.js JPEG 2000 image decoder (OpenJPEG)',
+      licenseName: 'BSD-2-Clause (OpenJPEG and PDF.js build)',
+      version: pdfjsVersion
+    }),
     {
       key: 'uiFont',
       bomRef: ASSET_REFS.uiFont,
@@ -830,6 +871,7 @@ export function loadComplianceInventory() {
           hash: asset.hash ?? null,
           noticeSha256: asset.noticeSha256 ?? asset.noticesSha256 ?? null,
           licenseSha256: asset.licenseSha256 ?? null,
+          buildLicenseSha256: asset.buildLicense?.sha256 ?? null,
           readmeSha256: asset.readmeSha256 ?? null
         })),
         rhwpCratesSha256: sha256(Buffer.from(readRequiredText(RHWP_CRATES_PATH), 'utf8')),
@@ -877,6 +919,14 @@ function renderAssetLicense(lines, title, asset) {
   lines.push(`----- BEGIN ${asset.licensePath} -----`)
   lines.push(textBlock(asset.licenseText))
   lines.push(`----- END ${asset.licensePath} -----`)
+  lines.push('')
+  if (!asset.buildLicense) return
+  lines.push(`Build license source: ${asset.buildLicense.path}`)
+  lines.push(`Build license text SHA-256: ${asset.buildLicense.sha256}`)
+  lines.push('')
+  lines.push(`----- BEGIN ${asset.buildLicense.path} -----`)
+  lines.push(textBlock(asset.buildLicense.text))
+  lines.push(`----- END ${asset.buildLicense.path} -----`)
   lines.push('')
 }
 
@@ -977,10 +1027,13 @@ export function generateThirdPartyNotices(inventory = loadComplianceInventory())
   const foxit = inventory.assets.find((asset) => asset.key === 'foxitFonts')
   const liberation = inventory.assets.find((asset) => asset.key === 'liberationFonts')
   const cmaps = inventory.assets.find((asset) => asset.key === 'cmaps')
+  const jbig2Decoder = inventory.assets.find((asset) => asset.key === 'jbig2Decoder')
+  const openjpegDecoder = inventory.assets.find((asset) => asset.key === 'openjpegDecoder')
   const uiFont = inventory.assets.find((asset) => asset.key === 'uiFont')
   if (!chromium || !rhwpWasm || !silurusWasm || !silurusPresets || !foxit || !liberation || !cmaps || !uiFont) {
     fail('special compliance assets are incomplete')
   }
+  if (!jbig2Decoder || !openjpegDecoder) fail('PDF.js image decoder assets are incomplete')
 
   lines.push('='.repeat(78))
   lines.push('ELECTRON / CHROMIUM NOTICE REFERENCE')
@@ -1071,6 +1124,8 @@ export function generateThirdPartyNotices(inventory = loadComplianceInventory())
   renderAssetLicense(lines, 'PDF.JS FOXIT STANDARD FONT LICENSE', foxit)
   renderAssetLicense(lines, 'PDF.JS LIBERATION SANS FONT LICENSE', liberation)
   renderAssetLicense(lines, 'PDF.JS ADOBE CMAP LICENSE', cmaps)
+  renderAssetLicense(lines, 'PDF.JS JBIG2 / CCITT DECODER LICENSE (PDFIUM)', jbig2Decoder)
+  renderAssetLicense(lines, 'PDF.JS JPEG 2000 DECODER LICENSE (OPENJPEG)', openjpegDecoder)
   renderAssetLicense(lines, 'APPLICATION INTERFACE FONT LICENSE (PRETENDARD)', uiFont)
 
   lines.push('='.repeat(78))
@@ -1187,6 +1242,12 @@ function assetComponent(asset) {
     component.properties.push(
       { name: 'ssgkimchi:notices:path', value: asset.licensePath },
       { name: 'ssgkimchi:notices:sha256', value: asset.licenseSha256 }
+    )
+  }
+  if (asset.buildLicense) {
+    component.properties.push(
+      { name: 'ssgkimchi:notices:build-license-path', value: asset.buildLicense.path },
+      { name: 'ssgkimchi:notices:build-license-sha256', value: asset.buildLicense.sha256 }
     )
   }
   if (asset.scopeNote) {

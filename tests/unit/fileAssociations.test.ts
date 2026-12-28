@@ -91,6 +91,7 @@ describe('Windows 파일 연결 설치 동작', () => {
 
   it('현재 사용자 한 가지로만 설치하고 설치 폴더를 고르지 않는다', () => {
     expect(builder).toMatch(/^ {2}allowElevation: false$/mu)
+    expect(builder).toMatch(/^ {2}packElevateHelper: false$/mu)
     expect(builder).toMatch(/^ {2}allowToChangeInstallationDirectory: false$/mu)
     // NSIS 매크로 이름은 대소문자를 가리지 않아 multiUserUi.nsh 의 !ifmacrodef customInstallmode 와
     // !insertmacro customInstallMode 가 모두 이 매크로를 찾는다(둘 다 정의하면 already exists 컴파일 오류).

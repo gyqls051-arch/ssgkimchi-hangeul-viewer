@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import type { PageSize } from './pageSizes'
 import { useLazyPageCanvas } from './useLazyPageCanvas'
+import { drawProblemText } from './drawProblem'
 
 interface Props {
   pdf: PDFDocumentProxy
@@ -42,12 +43,14 @@ export default function PdfPage({
     [onVisible, pageNumber]
   )
 
-  const { setContainer, canvasRef, textLayerRef, linkLayerRef, visible, size } = useLazyPageCanvas(
-    pdf,
-    pageNumber,
-    computeViewport,
-    { onVisible: handleVisible, textLayer: true, linkLayer: true, findQuery, findActive }
-  )
+  const { setContainer, canvasRef, textLayerRef, linkLayerRef, visible, size, problem } =
+    useLazyPageCanvas(pdf, pageNumber, computeViewport, {
+      onVisible: handleVisible,
+      textLayer: true,
+      linkLayer: true,
+      findQuery,
+      findActive
+    })
 
   const refCb = useCallback(
     (el: HTMLDivElement | null) => {
@@ -75,6 +78,11 @@ export default function PdfPage({
           <canvas ref={canvasRef} className="pdf-page__canvas" />
           <div ref={textLayerRef} className="textLayer" />
           <div ref={linkLayerRef} className="pdf-linkLayer" />
+          {problem && (
+            <div className="pdf-page__error" role="status">
+              {drawProblemText(problem, pageNumber)}
+            </div>
+          )}
         </>
       ) : (
         <div className="pdf-page__placeholder">{pageNumber}</div>
