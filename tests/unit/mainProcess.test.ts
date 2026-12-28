@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EventEmitter } from 'node:events'
+import type { EventEmitter } from 'node:events'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -13,14 +13,16 @@ const mocks = vi.hoisted(() => ({
   showMessageBox: vi.fn(async () => ({ response: 1 }))
 }))
 
-vi.mock('electron', () => {
-  class FakeContents extends EventEmitter {
+vi.mock('electron', async () => {
+  // 이 함수는 맨 위로 옮겨져 실행되므로 정적 import 를 쓸 수 없다.
+  const { EventEmitter: Emitter } = await import('node:events')
+  class FakeContents extends Emitter {
     send = vi.fn()
     forcefullyCrashRenderer = vi.fn()
     isDestroyed = (): boolean => false
     setZoomFactor = (): void => undefined
   }
-  class FakeWindow extends EventEmitter {
+  class FakeWindow extends Emitter {
     webContents = new FakeContents()
     destroyed = false
     loadURL = vi.fn(async () => undefined)
@@ -38,7 +40,7 @@ vi.mock('electron', () => {
       this.destroyed = true
     }
   }
-  mocks.app = Object.assign(new EventEmitter(), {
+  mocks.app = Object.assign(new Emitter(), {
     isPackaged: true,
     setName: () => undefined,
     setAppUserModelId: () => undefined,
@@ -47,7 +49,7 @@ vi.mock('electron', () => {
     quit: () => undefined,
     exit: () => undefined
   })
-  mocks.ipcMain = new EventEmitter()
+  mocks.ipcMain = new Emitter()
   return {
     app: mocks.app,
     ipcMain: mocks.ipcMain,
