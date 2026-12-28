@@ -74,7 +74,8 @@ function Start-And-Close([string]$exe, [string]$what) {
     $main.Refresh()
     if ($main.HasExited) { Fail "$what exited after $second s" }
     if (-not $main.Responding) { Fail "$what not responding after $second s" }
-    $dialog = [Win]::Visible() | Where-Object { $_ -match '\|#32770\|' }
+    $ours = @(App-Processes $exe).Id
+    $dialog = [Win]::Visible() | Where-Object { $_ -match '^\d+\|(\d+)\|#32770\|' -and $ours -contains [int]$Matches[1] }
     if ($dialog) { Fail "$what dialog: $dialog" }
   }
   Write-Host "OK   $what stayed up 20 s ($count processes)"
@@ -131,7 +132,26 @@ $links | ForEach-Object { if (Test-Path -LiteralPath $_) { Fail "shortcut left: 
 if (Test-Path 'HKCU:\Software\Classes\Ssgkimchi.HangeulViewer.hwp') { Fail 'registration left' }
 if ((Get-Content -LiteralPath $kept -Raw).Trim() -ne '그대로') { Fail 'own file in the install folder was lost' }
 Write-Host 'OK   uninstall removed the app and kept the own file'
-Run-Silent $setup @('/S') 'install again'
+
+# 사용자 파일이 남은 폴더에는 설치하지 않고 87 로 멈추는 것이 정해진 동작이다(docs/안전한-업데이트.md).
+$process = Start-Process -FilePath $setup -ArgumentList '/S' -PassThru
+if (-not $process.WaitForExit(240000)) { Fail 'install beside the own file did not finish' }
+if ($process.ExitCode -ne 87) { Fail "install beside the own file: exit code $($process.ExitCode)" }
+if ((Get-Content -LiteralPath $kept -Raw).Trim() -ne '그대로') { Fail 'own file was changed' }
+Write-Host 'OK   install beside a left own file stops with 87 and changes nothing'
+Remove-Item -LiteralPath $kept
+
+$folder = Split-Path $exe
+if (Test-Path -LiteralPath $folder) { Get-ChildItem -LiteralPath $folder -Recurse -File | ForEach-Object { Write-Host "NOTE left by uninstall: $($_.FullName.Substring($folder.Length))" } }
+$process = Start-Process -FilePath $setup -ArgumentList '/S' -PassThru
+if (-not $process.WaitForExit(240000)) { Fail 'install again did not finish' }
+$again = $process.ExitCode
+if ($again -ne 0) {
+  Write-Host "FAIL install again after uninstall: exit code $again"
+  Remove-Item -LiteralPath $folder -Recurse -Force
+  Run-Silent $setup @('/S') 'install after emptying the folder by hand'
+} else { Write-Host 'OK   install again exit code 0' }
 $exe = Installed-Exe
 Start-And-Close $exe 'start after install again'
+if ($again -ne 0) { exit 1 }
 Write-Host 'INSTALL CHECK: ALL OK'
