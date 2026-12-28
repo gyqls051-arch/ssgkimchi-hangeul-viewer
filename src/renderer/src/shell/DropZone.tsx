@@ -6,7 +6,6 @@ import { MAX_DOC_BYTES, type OpenFailure } from '../../../preload/api'
 import { describeOpenFailure, PREVIEW_OFF_EXT } from '../../../shared/openFailure'
 import { checkZipDocument, ZIP_EXT } from '../../../shared/zipGuard'
 import type { DocInput } from '../viewers/types'
-import type { Notice } from '../App'
 import Icon from './Icon'
 
 const log = createLogger('dropzone')
@@ -16,7 +15,8 @@ export type LocalOpenResult = { doc: DocInput } | { failure: OpenFailure } | { n
 interface Props {
   /** 경로 없는 파일 열기를 시작한다. 돌려받은 함수로 결과를 한 번 알린다. */
   onLocalOpen: () => (result: LocalOpenResult) => void
-  onNotice: (kind: Notice['kind'], text: string) => void
+  /** 여러 파일을 놓았을 때의 안내. 한 파일이면 null. 문서가 뜬 뒤에 보여야 하므로 바로 띄우지 않는다 */
+  onExtraFiles: (text: string | null) => void
   children: ReactNode
 }
 
@@ -44,7 +44,7 @@ function hasFiles(e: DragEvent): boolean {
  *   렌더러에서 직접 읽되 크기 상한과 ZIP 구조 검사를 메인과 똑같이 적용한다.
  * - 관리자 권한 실행 시 Windows(UIPI)가 일반 탐색기→앱 드래그를 차단(앱 외적 제약).
  */
-export default function DropZone({ onLocalOpen, onNotice, children }: Props) {
+export default function DropZone({ onLocalOpen, onExtraFiles, children }: Props) {
   // 0 = 드래그 없음, n = 드래그 중인 파일 개수 (오버레이 힌트에 사용)
   const [dragCount, setDragCount] = useState(0)
   const idleTimer = useRef<number | undefined>(undefined)
@@ -80,9 +80,7 @@ export default function DropZone({ onLocalOpen, onNotice, children }: Props) {
       const files = e.dataTransfer?.files
       if (!files || files.length === 0) return
       const file = files[0]
-      if (files.length > 1) {
-        onNotice('info', `파일 ${files.length}개 중 첫 번째(${file.name})만 엽니다.`)
-      }
+      onExtraFiles(files.length > 1 ? `파일 ${files.length}개 중 첫 번째(${file.name})만 엽니다.` : null)
 
       // 1) 지원 포맷 + 실경로 → 메인 프로세스 단일 열기 경로 (검증 + 최근 목록)
       const ext = extOf(file.name)
@@ -130,7 +128,7 @@ export default function DropZone({ onLocalOpen, onNotice, children }: Props) {
       window.removeEventListener('drop', onDrop, opts)
       if (idleTimer.current) clearTimeout(idleTimer.current)
     }
-  }, [onLocalOpen, onNotice])
+  }, [onLocalOpen, onExtraFiles])
 
   return (
     <div className="dropzone">

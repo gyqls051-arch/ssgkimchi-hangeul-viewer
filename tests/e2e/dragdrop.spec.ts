@@ -67,8 +67,13 @@ test('오버레이 — dragover 로 표시, 멀티파일 힌트, drop 시 즉시
 
     await win.evaluate(dispatchDrag, { type: 'drop', names: ['a.pdf', 'b.pdf'], b64 })
     await win.waitForSelector('.dropzone__card', { state: 'detached' })
-    await win.waitForSelector('.dropzone__diag--info') // 첫 파일만 연다는 토스트
     await win.waitForSelector('.pdf-page__canvas')
+    await expect(win.locator('.dropzone__diag--info')).toContainText('파일 2개 중 첫 번째(a.pdf)만') // 문서가 뜬 뒤에도 남는다
+
+    // 다음 문서에는 앞의 안내가 남지 않는다
+    await dropRealPath(app, fixture('sample.pdf'))
+    await expect(win.locator('.toolbar__filename')).toHaveText('sample.pdf')
+    await expect(win.locator('.dropzone__diag')).toHaveCount(0)
   } finally {
     await app.close()
   }
