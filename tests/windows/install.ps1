@@ -103,6 +103,7 @@ function Start-And-Close([string]$exe, [string]$what) {
 
 Run-Silent $setup @('/S') 'install'
 $exe = Installed-Exe
+"CHECK_EXE=$exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 Start-And-Close $exe 'first start'
 Start-And-Close $exe 'second start'
 $kept = Join-Path (Split-Path $exe) '내 메모.txt'
@@ -133,5 +134,4 @@ Write-Host 'OK   uninstall removed the app and kept the own file'
 Run-Silent $setup @('/S') 'install again'
 $exe = Installed-Exe
 Start-And-Close $exe 'start after install again'
-"CHECK_EXE=$exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 Write-Host 'INSTALL CHECK: ALL OK'
