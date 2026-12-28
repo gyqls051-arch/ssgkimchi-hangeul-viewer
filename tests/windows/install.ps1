@@ -49,10 +49,11 @@ function Run-Silent([string]$file, [string[]]$arguments, [string]$what) {
 function Installed-Exe {
   $entry = Entry
   if (-not $entry) { Fail 'no uninstall entry' }
-  $icon = ($entry.DisplayIcon -replace ',\d+$', '').Trim('"')
-  if (-not (Test-Path -LiteralPath $icon)) { Fail "installed program missing: $icon" }
+  if ($entry.UninstallString -notmatch '^"([^"]+)"') { Fail "uninstall command: $($entry.UninstallString)" }
+  $program = Join-Path (Split-Path $Matches[1]) '싹싹뷰어.exe'
+  if (-not (Test-Path -LiteralPath $program)) { Fail "installed program missing: $program" }
   Write-Host "OK   $($entry.DisplayName) $($entry.DisplayVersion)"
-  return $icon
+  return $program
 }
 
 function App-Processes([string]$exe) { Get-Process | Where-Object { $_.Path -eq $exe } }
