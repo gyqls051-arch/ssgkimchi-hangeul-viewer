@@ -4,7 +4,7 @@ import { createLogger } from '../lib/logger'
 import { REGISTRY } from '../viewers/registry'
 import { MAX_DOC_BYTES, type OpenFailure } from '../../../preload/api'
 import { describeOpenFailure, PREVIEW_OFF_EXT } from '../../../shared/openFailure'
-import { validateZipArchive, ZIP_EXT } from '../../../shared/zipGuard'
+import { checkZipDocument, ZIP_EXT } from '../../../shared/zipGuard'
 import type { DocInput } from '../viewers/types'
 import type { Notice } from '../App'
 import Icon from './Icon'
@@ -101,10 +101,10 @@ export default function DropZone({ onLocalOpen, onNotice, children }: Props) {
         return
       }
       file.arrayBuffer().then(
-        (bytes) => {
+        async (bytes) => {
           try {
             if (bytes.byteLength === 0) throw new Error('빈 파일입니다.')
-            if (ZIP_EXT.has(ext)) validateZipArchive(bytes)
+            if (ZIP_EXT.has(ext)) await checkZipDocument(bytes)
           } catch (err: unknown) {
             finish({ failure: { name: file.name, ...describeOpenFailure(err) } })
             return
