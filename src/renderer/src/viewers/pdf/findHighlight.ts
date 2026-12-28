@@ -7,20 +7,51 @@ export interface MatchSpan {
   end: number
 }
 
+// 글자 조각 사이에 넣는 표시. 유니코드 비문자라 본문과 겹치지 않는다.
+const PIECE_GAP = '\uFFFF'
+const LATIN_WORD_END = /[\p{L}\p{N}]$/u
+const LATIN_WORD_START = /^[\p{L}\p{N}]/u
+const EAST_ASIAN = /[\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u
+
+/**
+ * PDF 는 "제3조"를 글꼴이 바뀌는 자리마다 "제", "3", "조"로 나눠 준다.
+ * 실제 띄어쓰기는 조각 안의 공백으로 따로 오므로, 영문·숫자끼리 맞닿은 자리만 공백으로 잇고
+ * 나머지는 띄어 쓴 검색어와 붙여 쓴 검색어가 모두 찾는 표시로 잇는다. 이음 글자는 항상 한 글자다.
+ */
+export function joinPieces(pieces: readonly string[]): string {
+  let full = ''
+  pieces.forEach((piece, index) => {
+    if (index > 0) {
+      const before = full.slice(-1)
+      const after = piece.slice(0, 1)
+      const latin =
+        LATIN_WORD_END.test(before) && LATIN_WORD_START.test(after) && !EAST_ASIAN.test(before + after)
+      full += latin ? ' ' : PIECE_GAP
+    }
+    full += piece
+  })
+  return full
+}
+
+function queryPattern(query: string): RegExp | null {
+  const words = query.trim().split(/\s+/u).filter(Boolean)
+  if (words.length === 0) return null
+  const source = words
+    .map((word) =>
+      Array.from(word, (char) => char.replace(/[\\^$.*+?()[\]{}|/]/u, '\\$&')).join(`${PIECE_GAP}*`)
+    )
+    .join(`[\\s${PIECE_GAP}]+`)
+  return new RegExp(source, 'giu')
+}
+
 /** text 안에서 query(대소문자 무시)가 나타나는 모든 위치. 겹치지 않게 앞으로만 찾는다. */
 export function findMatchSpans(text: string, query: string): MatchSpan[] {
-  const needle = query.toLowerCase()
-  if (!needle) return []
-  const hay = text.toLowerCase()
-  const spans: MatchSpan[] = []
-  let from = 0
-  for (;;) {
-    const index = hay.indexOf(needle, from)
-    if (index < 0) break
-    spans.push({ start: index, end: index + needle.length })
-    from = index + needle.length
-  }
-  return spans
+  const pattern = queryPattern(query)
+  if (!pattern) return []
+  return Array.from(text.matchAll(pattern), (match) => ({
+    start: match.index,
+    end: match.index + match[0].length
+  }))
 }
 
 interface HighlightLike {
@@ -82,19 +113,18 @@ function locatePosition(spans: Array<{ start: number; end: number }>, pos: numbe
 }
 
 /**
- * 텍스트 조각들을 공백 하나로 이어(검색 인덱스와 같은 규칙) 일치 위치를 조각별 시작/끝 위치로 바꾼다.
+ * 텍스트 조각들을 검색 인덱스와 같은 규칙(joinPieces)으로 이어 일치 위치를 조각별 시작/끝 위치로 바꾼다.
  * 조각 경계를 넘는 검색어도 찾을 수 있다.
  */
 export function locateMatches(nodes: readonly string[], query: string): NodeMatch[] {
   const spans: Array<{ start: number; end: number }> = []
-  let full = ''
+  let offset = 0
   for (const text of nodes) {
-    if (spans.length > 0) full += ' '
-    spans.push({ start: full.length, end: full.length + text.length })
-    full += text
+    spans.push({ start: offset, end: offset + text.length })
+    offset += text.length + 1
   }
   const matches: NodeMatch[] = []
-  for (const match of findMatchSpans(full, query.trim())) {
+  for (const match of findMatchSpans(joinPieces(nodes), query)) {
     const start = locatePosition(spans, match.start, false)
     const end = locatePosition(spans, match.end, true)
     if (start && end) matches.push({ start, end })

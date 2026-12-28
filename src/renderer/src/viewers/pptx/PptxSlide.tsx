@@ -10,6 +10,17 @@ const log = createLogger('pptx')
 export const SLIDE_RENDER_TIMEOUT_MS = 20_000
 const ZOOM_DEBOUNCE_MS = 80
 
+/**
+ * 문서마다 한 장씩 차례로 그린다. 워커는 어차피 한 장씩 그리므로, 한꺼번에 보내면 기다린 시간까지
+ * 시간 제한에 들어가 빠르게 넘긴 멀쩡한 문서가 멈춘 것으로 처리된다.
+ */
+const renderTails = new WeakMap<PptxPresentation, Promise<void>>()
+function enqueueRender(doc: PptxPresentation, render: () => Promise<void>): void {
+  const previous = renderTails.get(doc) ?? Promise.resolve()
+  const next = previous.then(render).catch((error: unknown) => log.error('슬라이드 렌더 요청 실패', error))
+  renderTails.set(doc, next)
+}
+
 interface Props {
   doc: PptxPresentation
   /** 0-based 슬라이드 인덱스 */
@@ -81,7 +92,9 @@ export default function PptxSlide({
     let debounceTimer: number | undefined
     const timers = pendingTimersRef.current
 
-    const run = (): void => {
+    const run = async (): Promise<void> => {
+      // 차례를 기다리는 사이 화면에서 벗어났거나 배율이 바뀌었으면 그리지 않는다.
+      if (cancelled) return
       // 실제 비트맵 폭(target.width * target.dpr)이 항상 3840px 이하가 되도록 제한한다.
       const target = computeRenderTarget(width, window.devicePixelRatio || 1)
       const renderPromise = doc.renderSlideToBitmap(slideIndex, target)
@@ -108,7 +121,7 @@ export default function PptxSlide({
         timers.add(timeoutTimer)
       })
 
-      Promise.race([renderPromise, timeoutPromise])
+      await Promise.race([renderPromise, timeoutPromise])
         .then((bitmap) => {
           clearWatchdog()
           try {
@@ -146,9 +159,9 @@ export default function PptxSlide({
     }
 
     if (hasDrawnRef.current) {
-      debounceTimer = window.setTimeout(run, ZOOM_DEBOUNCE_MS)
+      debounceTimer = window.setTimeout(() => enqueueRender(doc, run), ZOOM_DEBOUNCE_MS)
     } else {
-      run()
+      enqueueRender(doc, run)
     }
 
     return () => {

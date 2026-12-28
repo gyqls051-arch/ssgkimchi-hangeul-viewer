@@ -67,8 +67,13 @@ test('오버레이 — dragover 로 표시, 멀티파일 힌트, drop 시 즉시
 
     await win.evaluate(dispatchDrag, { type: 'drop', names: ['a.pdf', 'b.pdf'], b64 })
     await win.waitForSelector('.dropzone__card', { state: 'detached' })
-    await win.waitForSelector('.dropzone__diag--info') // 첫 파일만 연다는 토스트
     await win.waitForSelector('.pdf-page__canvas')
+    await expect(win.locator('.dropzone__diag--info')).toContainText('파일 2개 중 첫 번째(a.pdf)만') // 문서가 뜬 뒤에도 남는다
+
+    // 다음 문서에는 앞의 안내가 남지 않는다
+    await dropRealPath(app, fixture('sample.pdf'))
+    await expect(win.locator('.toolbar__filename')).toHaveText('sample.pdf')
+    await expect(win.locator('.dropzone__diag')).toHaveCount(0)
   } finally {
     await app.close()
   }
@@ -153,6 +158,26 @@ test('읽는 중에는 이전 화면 위에 열기 취소가 보이고, 취소·
     await finishRead()
     await expect(win.locator('.empty')).toBeVisible()
     await expect(win.locator('.docx-host')).toHaveCount(0)
+  } finally {
+    await app.close()
+  }
+})
+
+test('여러 파일을 놓고 뜨기 전에 다른 문서를 열면 그 문서에는 안내가 보이지 않는다', async () => {
+  const app = await launchBlank()
+  try {
+    const win = await app.firstWindow()
+    await win.waitForSelector('.empty')
+    // 놓은 파일의 읽기를 끝내지 않아 다른 문서가 먼저 뜨게 한다
+    await win.evaluate(() => {
+      File.prototype.arrayBuffer = () => new Promise(() => undefined)
+    })
+    await win.evaluate(dispatchDrag, { type: 'drop' as const, names: ['a.pdf', 'b.pdf'], b64: samplePdfB64() })
+    await win.locator('.stage__opening').waitFor()
+
+    await dropRealPath(app, fixture('sample.docx'))
+    await expect(win.locator('.toolbar__filename')).toHaveText('sample.docx')
+    await expect(win.locator('.dropzone__diag')).toHaveCount(0)
   } finally {
     await app.close()
   }

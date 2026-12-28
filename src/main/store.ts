@@ -142,9 +142,25 @@ function enqueueRecent<T>(operation: () => Promise<T>): Promise<T> {
   return result
 }
 
+/** 고쳐 쓸 목록. 다른 프로그램이 잠가 읽지 못한 파일을 빈 목록으로 보고 덮어쓰지 않게, 없는 파일만 비었다고 본다. */
+async function loadRecentForUpdate(): Promise<RecentEntry[]> {
+  let text: string
+  try {
+    text = await readFile(filePath(RECENT_FILE), 'utf8')
+  } catch (error: unknown) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    throw error
+  }
+  try {
+    return normalizeRecentList(JSON.parse(text)).entries
+  } catch {
+    return []
+  }
+}
+
 function mutateRecent(mutate: (list: RecentEntry[]) => RecentEntry[]): Promise<void> {
   return enqueueRecent(async () => {
-    const { entries } = await loadRecent()
+    const entries = await loadRecentForUpdate()
     await writeJsonAtomic(RECENT_FILE, mutate(entries).slice(0, RECENT_MAX))
   })
 }
@@ -207,7 +223,7 @@ export async function getRecentView(path: string): Promise<DocView | undefined> 
 
 export function clearRecent(): Promise<void> {
   recentViews.clear()
-  return mutateRecent(() => [])
+  return enqueueRecent(() => writeJsonAtomic(RECENT_FILE, []))
 }
 
 /** opaque id를 main-only canonical path로 해석한다. */

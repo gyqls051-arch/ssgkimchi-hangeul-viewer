@@ -3,7 +3,7 @@ import { lstat, open, realpath } from 'node:fs/promises'
 import { basename, extname, resolve } from 'node:path'
 import { MAX_DOC_BYTES, type OpenedFile } from '../preload/api'
 import { PREVIEW_OFF_EXT } from '../shared/openFailure'
-import { validateZipArchive, ZIP_EXT } from '../shared/zipGuard'
+import { checkZipDocument, ZIP_EXT } from '../shared/zipGuard'
 
 /** 뷰어가 다루는 확장자 화이트리스트 */
 export const ALLOWED_EXT = new Set([
@@ -122,7 +122,7 @@ export async function readDoc(path: string, signal?: AbortSignal): Promise<Opene
       throw new Error('파일이 읽는 중 변경되었습니다.')
     }
 
-    if (ZIP_EXT.has(ext)) validateZipArchive(bytes)
+    if (ZIP_EXT.has(ext)) await checkZipDocument(bytes, signal)
     throwIfAborted(signal)
     return { name: basename(canonicalPath), ext, bytes, canonicalPath }
   } finally {

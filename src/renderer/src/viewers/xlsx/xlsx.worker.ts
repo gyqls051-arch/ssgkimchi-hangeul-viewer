@@ -33,6 +33,7 @@ interface RowView {
 }
 
 let workbook: XLSX.WorkBook | null = null
+let visibleSheets: string[] = []
 let activeGeneration = 0
 
 function messageOf(error: unknown): string {
@@ -46,6 +47,12 @@ function postError(generation: number, requestId: number | undefined, error: unk
     ...(requestId === undefined ? {} : { requestId }),
     message: messageOf(error)
   })
+}
+
+/** Excel 에서 숨긴 시트(Hidden 1·2)는 목록과 순번에서 뺀다. */
+function visibleSheetNames(book: XLSX.WorkBook): string[] {
+  const properties = book.Workbook?.Sheets
+  return book.SheetNames.filter((_name, index) => !properties?.[index]?.Hidden)
 }
 
 function formattedCell(cell: XLSX.CellObject | undefined): CellView {
@@ -64,6 +71,7 @@ self.onmessage = (event: MessageEvent<RequestMessage>): void => {
   if (message.type === 'parse') {
     activeGeneration = message.generation
     workbook = null
+    visibleSheets = []
     try {
       workbook = XLSX.read(new Uint8Array(message.bytes), {
         type: 'array',
@@ -71,12 +79,16 @@ self.onmessage = (event: MessageEvent<RequestMessage>): void => {
         cellFormula: false,
         cellStyles: false,
         cellNF: false,
+        // 기본 날짜 서식은 지정하지 않으면 미국식(3/4/26)으로 나온다.
+        dateNF: 'yyyy-mm-dd',
         dense: true
       })
+      visibleSheets = visibleSheetNames(workbook)
       self.postMessage({
         type: 'ready',
         generation: message.generation,
-        sheetNames: workbook.SheetNames.slice(0, 1_024)
+        sheetNames: visibleSheets.slice(0, 1_024),
+        hiddenSheets: workbook.SheetNames.length - visibleSheets.length
       })
     } catch (error: unknown) {
       postError(message.generation, undefined, error)
@@ -86,7 +98,7 @@ self.onmessage = (event: MessageEvent<RequestMessage>): void => {
 
   if (message.generation !== activeGeneration || !workbook) return
   try {
-    const name = workbook.SheetNames[message.sheetIndex]
+    const name = visibleSheets[message.sheetIndex]
     const sheet = name ? workbook.Sheets[name] : undefined
     if (!name || !sheet) throw new Error('시트를 찾을 수 없습니다.')
 

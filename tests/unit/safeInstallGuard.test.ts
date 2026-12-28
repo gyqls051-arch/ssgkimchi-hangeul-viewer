@@ -53,7 +53,8 @@ afterEach(() => {
   for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-describe.skipIf(!runnable)('설치 보호 스크립트', () => {
+// 시험마다 PowerShell 을 네댓 번 켠다. 느린 PC 에서는 한 번에 1초가 넘는다.
+describe.skipIf(!runnable)('설치 보호 스크립트', { timeout: 60_000 }, () => {
   it('CheckInstall 은 빈 설치 경로만 허용하고 내용·파일·링크 경로를 거부한다', () => {
     const work = temp()
     const install = join(work, 'installed')
