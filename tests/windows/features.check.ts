@@ -676,8 +676,15 @@ test('화면이 멈췄을 때 — 다시 로드와 닫기가 된다', async () =
     }
     const pressed = Date.now()
     note('닫기 단추', closeWindow(child.pid!))
+    await expect
+      .configure({ soft: true })
+      .poll(() => run('W.isDestroyed()').catch(() => true), { timeout: 15_000 })
+      .toBe(true)
+    note('창이 닫히기까지(ms)', Date.now() - pressed)
+    // Node 는 디버거가 붙어 있으면 끝나지 않고 떨어지기를 기다린다. 앱의 종료만 보려고 먼저 뗀다.
+    socket.close()
     const took = await Promise.race([exited.then((at) => at - pressed), new Promise<number>((resolve) => setTimeout(() => resolve(-1), 20_000))])
-    note('닫기까지 걸린 시간(ms, -1 은 20초 안에 안 닫힘)', took)
+    note('프로세스가 끝나기까지(ms, -1 은 안 끝남)', took)
     expect(took).toBeGreaterThan(-1)
   } finally {
     child.kill()
