@@ -176,6 +176,25 @@
   justify-content: center;
 }
 
+/* 쪽이나 그림을 못 그렸을 때. 그려진 내용이 보이고 글자 선택과 링크를 막지 않게 위쪽에 작게 알린다 */
+.pdf-page__error {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  z-index: 4;
+  width: max-content;
+  max-width: calc(100% - 12px);
+  padding: 4px 10px;
+  color: #7f1d1d;
+  background: #fff7ed;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
 /* ── Thumbnails ──────────────────────────── */
 .pdf-thumbs {
   flex: 0 0 168px;

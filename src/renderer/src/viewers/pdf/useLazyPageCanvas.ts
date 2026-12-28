@@ -5,6 +5,7 @@ import { createLogger } from '../../lib/logger'
 import { useInView } from '../../lib/useInView'
 import type { PageSize } from './pageSizes'
 import { applyFindHighlight, clearFindHighlight } from './findHighlight'
+import { hasMissingImage, type DrawProblem } from './drawProblem'
 
 const log = createLogger('pdf')
 type RenderTask = ReturnType<PDFPageProxy['render']>
@@ -42,6 +43,8 @@ export interface LazyCanvas {
   visible: boolean
   /** 그린 쪽의 배율 1 크기 */
   size: PageSize | null
+  /** 마지막으로 그린 결과의 실패. 없으면 null */
+  problem: DrawProblem | null
 }
 
 export interface LazyCanvasOptions {
@@ -76,6 +79,7 @@ export function useLazyPageCanvas(
   const textLayerRef = useRef<HTMLDivElement | null>(null)
   const linkLayerRef = useRef<HTMLDivElement | null>(null)
   const [size, setSize] = useState<PageSize | null>(null)
+  const [problem, setProblem] = useState<DrawProblem | null>(null)
   const { inView, setRef } = useInView(options?.onVisible, options?.rootMargin)
   const wantTextLayer = options?.textLayer ?? false
   const wantLinkLayer = options?.linkLayer ?? false
@@ -104,7 +108,10 @@ export function useLazyPageCanvas(
         const canvas = canvasRef.current
         if (!canvas) return
         const ctx = canvas.getContext('2d')
-        if (!ctx) return
+        if (!ctx) {
+          setProblem('page')
+          return
+        }
 
         const scale = outputScale(viewport.width, viewport.height)
         canvas.width = Math.max(1, Math.floor(viewport.width * scale))
@@ -120,9 +127,16 @@ export function useLazyPageCanvas(
           canvas,
           transform: scale === 1 ? undefined : [scale, 0, 0, scale, 0, 0]
         })
-        task.promise.catch((err: unknown) => {
-          if (!isCancel(err)) log.debug(`${pageNumber}쪽 렌더 실패`, err)
-        })
+        task.promise.then(
+          () => {
+            if (!cancelled) setProblem(hasMissingImage(page.objs) ? 'image' : null)
+          },
+          (err: unknown) => {
+            if (isCancel(err)) return
+            log.debug(`${pageNumber}쪽 렌더 실패`, err)
+            if (!cancelled) setProblem('page')
+          }
+        )
 
         // 선택 가능한 텍스트 레이어 (캔버스 위 투명 텍스트)
         const tl = textLayerRef.current
@@ -205,7 +219,9 @@ export function useLazyPageCanvas(
         }
       })
       .catch((err: unknown) => {
-        if (!cancelled) log.debug(`${pageNumber}쪽 getPage 실패`, err)
+        if (cancelled) return
+        log.debug(`${pageNumber}쪽 getPage 실패`, err)
+        setProblem('page')
       })
 
     return () => {
@@ -229,5 +245,5 @@ export function useLazyPageCanvas(
     applyFindHighlight(pageNumber, tl, findQuery, findActive)
   }, [wantTextLayer, pageNumber, findQuery, findActive])
 
-  return { setContainer: setRef, canvasRef, textLayerRef, linkLayerRef, visible: inView, size }
+  return { setContainer: setRef, canvasRef, textLayerRef, linkLayerRef, visible: inView, size, problem }
 }
