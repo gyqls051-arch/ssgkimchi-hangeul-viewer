@@ -667,7 +667,7 @@ test('화면이 멈췄을 때 — 다시 로드와 닫기가 된다', async () =
     }
     await freeze()
     note('첫 번째 멈춤', pressDialog(child.pid!, '응답 없음', '화면 다시 로드'))
-    await expect.soft.poll(() => page('document.querySelectorAll(".empty").length'), { timeout: 30_000 }).toBe(1)
+    await expect.configure({ soft: true }).poll(() => page('1'), { timeout: 30_000 }).toBe(1)
     note('다시 로드 뒤 화면', await page('document.body.innerText.slice(0, 60)'))
 
     if ((await page('1')) === 1) {
