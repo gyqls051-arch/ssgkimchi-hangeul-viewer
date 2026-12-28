@@ -120,6 +120,13 @@ for (const name of ['biz_plan.hwp', 'KTX.hwp', 'sample.hwpx']) {
         shown += glyphText(drawn.glyphs)
         images += drawn.images
       }
+      const tags = await win.evaluate(() => {
+        const counts: Record<string, number> = {}
+        document.querySelectorAll('.hwp-page svg *').forEach((node) => (counts[node.localName] = (counts[node.localName] ?? 0) + 1))
+        const sample = [...document.querySelectorAll('.hwp-page svg :not(text):not(g)')].filter((node) => !['rect', 'line'].includes(node.localName))
+        return { counts, sample: sample.slice(0, 5).map((node) => node.outerHTML.slice(0, 200)) }
+      })
+      note(`${name} 그림 요소`, tags)
       const count = (text: string): Map<string, number> => {
         const map = new Map<string, number>()
         for (const letter of text) map.set(letter, (map.get(letter) ?? 0) + 1)

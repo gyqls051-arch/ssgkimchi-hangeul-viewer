@@ -281,7 +281,16 @@ export async function makeHangul(format: 'hwp' | 'hwpx'): Promise<Buffer> {
     list.replace('</opf:manifest>', '<opf:item id="image1" href="BinData/image1.png" media-type="image/png" isEmbeded="1"/></opf:manifest>')
   )
   const hwpx = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
-  return format === 'hwpx' ? hwpx : Buffer.from(new HwpDocument(hwpx).exportHwp())
+  const doc = new HwpDocument(hwpx)
+  console.log(`NOTE 만든 HWPX 의 첫 쪽: image ${(doc.renderPageSvg(0).match(/<image/gu) ?? []).length}`)
+  const other = HwpDocument.createEmpty()
+  other.createBlankDocument()
+  console.log('NOTE insertPicture', other.insertPicture(0, 0, 0, '', twoColorPng(), w, h, 200, 100, 'png', '그림'), (other.renderPageSvg(0).match(/<image/gu) ?? []).length)
+  const made = await JSZip.loadAsync(other.exportHwpx())
+  const xml = await made.file('Contents/section0.xml')!.async('string')
+  console.log('NOTE 그림 XML', xml.slice(xml.indexOf('<hp:pic') - 200, xml.indexOf('</hp:pic>') + 20))
+  console.log('NOTE 목록', Object.keys(made.files).join(' '), (await made.file('Contents/content.hpf')!.async('string')).match(/<opf:manifest>.*<\/opf:manifest>/su)?.[0])
+  return format === 'hwpx' ? hwpx : Buffer.from(doc.exportHwp())
 }
 
 /** HWPX 본문에 적힌 문단 글자. 화면 엔진과 따로 XML 만 읽는다. */

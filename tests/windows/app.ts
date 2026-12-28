@@ -129,18 +129,23 @@ export async function colorBoxes(win: Page, picture: Buffer): Promise<Record<'re
     context.drawImage(image, 0, 0)
     const { data: pixels } = context.getImageData(0, 0, image.width, image.height)
     const find = (r: number, g: number, b: number): { x: number; y: number; w: number; h: number; count: number } => {
-      let [left, top, right, bottom, count] = [1e9, 1e9, -1, -1, 0]
+      // 앱 화면의 다른 자리에 같은 색 점이 조금 있어도 섞이지 않게, 많이 모인 줄과 칸만 센다.
+      const rows = new Uint32Array(image.height)
+      const columns = new Uint32Array(image.width)
+      let count = 0
       for (let i = 0; i < pixels.length; i += 4) {
         if (Math.abs(pixels[i] - r) + Math.abs(pixels[i + 1] - g) + Math.abs(pixels[i + 2] - b) > 30) continue
-        const x = (i / 4) % image.width
-        const y = Math.floor(i / 4 / image.width)
-        left = Math.min(left, x)
-        right = Math.max(right, x)
-        top = Math.min(top, y)
-        bottom = Math.max(bottom, y)
+        rows[Math.floor(i / 4 / image.width)] += 1
+        columns[(i / 4) % image.width] += 1
         count += 1
       }
-      return { x: left, y: top, w: right - left + 1, h: bottom - top + 1, count }
+      const span = (counts: Uint32Array): [number, number] => {
+        const full = [...counts.keys()].filter((at) => counts[at] > 25)
+        return full.length ? [full[0], full.at(-1)! - full[0] + 1] : [-1, 0]
+      }
+      const [x, w] = span(columns)
+      const [y, h] = span(rows)
+      return { x, y, w, h, count }
     }
     return { red: find(220, 30, 30), blue: find(20, 60, 210) }
   }, picture.toString('base64'))
