@@ -13,12 +13,20 @@ const ZIP64_LOCATOR_SIGNATURE = 0x07064b50
 const ZIP_CENTRAL_SIGNATURE = 0x02014b50
 const ZIP_LOCAL_SIGNATURE = 0x04034b50
 const ZIP64_EXTRA_ID = 0x0001
+const ZIP_METHOD_DEFLATE = 8
 const ZIP_AES_EXTRA_ID = 0x9901
 const ZIP_ENCRYPTION_FLAGS = 0x0001 | 0x0040 | 0x2000
 
 interface ZipEntryRange {
   start: number
   end: number
+}
+
+/** 압축된 항목의 자료 자리와 헤더에 적힌 해제 크기 */
+interface DeflatedEntry {
+  start: number
+  length: number
+  declaredSize: number
 }
 
 function ensureZipRange(total: number, offset: number, length: number): void {
@@ -74,8 +82,9 @@ function bytesEqual(
 /**
  * OOXML/HWPX가 parser에 도달하기 전에 central directory와 각 local header를 교차 검증한다.
  * 압축 해제는 하지 않으며, bomb/Zip64/암호화/multi-disk/구조 불일치를 fail closed 한다.
+ * 헤더에 적힌 해제 크기가 사실인지는 checkZipDocument 가 돌려받은 항목으로 확인한다.
  */
-export function validateZipArchive(buffer: ArrayBuffer): void {
+export function validateZipArchive(buffer: ArrayBuffer): DeflatedEntry[] {
   const bytes = new Uint8Array(buffer)
   const view = new DataView(buffer)
   if (bytes.byteLength < 22) throw new Error('손상되었거나 올바르지 않은 ZIP 문서입니다.')
@@ -128,6 +137,7 @@ export function validateZipArchive(buffer: ArrayBuffer): void {
   let cursor = centralOffset
   let totalUncompressed = 0n
   const localRanges: ZipEntryRange[] = []
+  const deflated: DeflatedEntry[] = []
 
   for (let entryIndex = 0; entryIndex < entryCount; entryIndex += 1) {
     ensureZipRange(bytes.byteLength, cursor, 46)
@@ -225,6 +235,9 @@ export function validateZipArchive(buffer: ArrayBuffer): void {
     const dataEnd = dataStart + compressedSize
     if (dataEnd > centralOffset) throw new Error('ZIP 항목 데이터 범위가 올바르지 않습니다.')
     localRanges.push({ start: localOffset, end: dataEnd })
+    if (method === ZIP_METHOD_DEFLATE) {
+      deflated.push({ start: dataStart, length: compressedSize, declaredSize: uncompressedSize })
+    }
     cursor += recordLength
   }
 
@@ -240,5 +253,31 @@ export function validateZipArchive(buffer: ArrayBuffer): void {
   // EOCD 바로 앞의 Zip64 레코드는 sentinel을 숨긴 malformed archive일 수 있으므로 거부한다.
   if (eocdOffset >= 4 && view.getUint32(eocdOffset - 4, true) === ZIP64_EOCD_SIGNATURE) {
     throw new Error('Zip64 문서는 지원하지 않습니다.')
+  }
+  return deflated
+}
+
+/** 항목을 버리면서 풀어 보고, 적힌 크기를 넘는 순간 멈춘다. */
+async function assertDeclaredSize(buffer: ArrayBuffer, entry: DeflatedEntry): Promise<void> {
+  const data = new Blob([new Uint8Array(buffer, entry.start, entry.length)])
+  const reader = data.stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader()
+  let size = 0
+  for (;;) {
+    // 깨진 압축 자료는 여기서 거부하지 않는다. 그림 하나가 깨진 문서도 나머지는 볼 수 있다.
+    const chunk = await reader.read().catch(() => null)
+    if (!chunk || chunk.done) return
+    size += chunk.value.byteLength
+    if (size > entry.declaredSize) {
+      await reader.cancel().catch(() => undefined)
+      throw new Error('ZIP 항목의 실제 크기가 적힌 크기보다 커서 안전 한도를 확인할 수 없습니다.')
+    }
+  }
+}
+
+/** 구조·한도 검사에 더해, 크기를 작게 속여 적은 압축 폭탄이 parser 에 닿지 않게 실제 해제 크기를 확인한다. */
+export async function checkZipDocument(buffer: ArrayBuffer, signal?: AbortSignal): Promise<void> {
+  for (const entry of validateZipArchive(buffer)) {
+    if (signal?.aborted) return
+    await assertDeclaredSize(buffer, entry)
   }
 }
